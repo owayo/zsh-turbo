@@ -11,7 +11,7 @@ Identical license documents are reproduced once, with references from each packa
 OR (and the legacy / notation) denotes alternative licenses; AND denotes combined terms.
 Reproducing alternative license texts does not turn OR into AND.
 
-Cargo.lock SHA-256: `2f3185a4076df854ce3237c2bf163f7bb24cceb85e57149566f439ba8a141889`
+Cargo.lock SHA-256: `235dc21fe07d8506fd2c8e289ecbf3c8d013fb9025a82942aa0fc9598a4021d6`
 
 ## MPL source availability
 
@@ -137,7 +137,7 @@ https://github.com/retep998/winapi-rs/blob/0.3.9/LICENSE-MIT
 | serde_core 1.0.229 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/serde_core/serde_core-1.0.229.crate) | [LICENSE-APACHE](#document-1); [LICENSE-MIT](#document-2) |
 | serde_derive 1.0.229 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/serde_derive/serde_derive-1.0.229.crate) | [LICENSE-APACHE](#document-1); [LICENSE-MIT](#document-2) |
 | serde_json 1.0.154 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/serde_json/serde_json-1.0.154.crate) | [LICENSE-APACHE](#document-1); [LICENSE-MIT](#document-2) |
-| serde_spanned 1.1.2 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/serde_spanned/serde_spanned-1.1.2.crate) | [LICENSE-APACHE](#document-16); [LICENSE-MIT](#document-6) |
+| serde_spanned 1.1.3 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/serde_spanned/serde_spanned-1.1.3.crate) | [LICENSE-APACHE](#document-16); [LICENSE-MIT](#document-6) |
 | serde_yaml_ng 0.10.0 | MIT | [source](https://static.crates.io/crates/serde_yaml_ng/serde_yaml_ng-0.10.0.crate) | [LICENSE](#document-77) |
 | sha2 0.11.1 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/sha2/sha2-0.11.1.crate) | [LICENSE-APACHE](#document-10); [LICENSE-MIT](#document-78) |
 | shlex 2.0.1 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/shlex/shlex-2.0.1.crate) | [LICENSE-APACHE](#document-79); [LICENSE-MIT](#document-80) |
@@ -157,10 +157,10 @@ https://github.com/retep998/winapi-rs/blob/0.3.9/LICENSE-MIT
 | time 0.3.55 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/time/time-0.3.55.crate) | [LICENSE-Apache](#document-63); [LICENSE-MIT](#document-88) |
 | time-core 0.1.9 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/time-core/time-core-0.1.9.crate) | [LICENSE-Apache](#document-63); [LICENSE-MIT](#document-88) |
 | tinyvec 1.13.3 | Zlib OR Apache-2.0 OR MIT | [source](https://static.crates.io/crates/tinyvec/tinyvec-1.13.3.crate) | [LICENSE-APACHE.md](#document-84); [LICENSE-MIT.md](#document-89); [LICENSE-ZLIB.md](#document-90) |
-| toml 1.1.8+spec-1.1.0 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/toml/toml-1.1.8+spec-1.1.0.crate) | [LICENSE-APACHE](#document-16); [LICENSE-MIT](#document-6) |
-| toml_datetime 1.1.2+spec-1.1.0 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/toml_datetime/toml_datetime-1.1.2+spec-1.1.0.crate) | [LICENSE-APACHE](#document-16); [LICENSE-MIT](#document-6) |
+| toml 1.2.1+spec-1.1.0 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/toml/toml-1.2.1+spec-1.1.0.crate) | [LICENSE-APACHE](#document-16); [LICENSE-MIT](#document-6) |
+| toml_datetime 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/toml_datetime/toml_datetime-1.1.3+spec-1.1.0.crate) | [LICENSE-APACHE](#document-16); [LICENSE-MIT](#document-6) |
 | toml_parser 1.1.5+spec-1.1.0 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/toml_parser/toml_parser-1.1.5+spec-1.1.0.crate) | [LICENSE-APACHE](#document-16); [LICENSE-MIT](#document-6) |
-| toml_writer 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/toml_writer/toml_writer-1.1.3+spec-1.1.0.crate) | [LICENSE-APACHE](#document-16); [LICENSE-MIT](#document-6) |
+| toml_writer 1.2.0+spec-1.1.0 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/toml_writer/toml_writer-1.2.0+spec-1.1.0.crate) | [LICENSE-APACHE](#document-16); [LICENSE-MIT](#document-6) |
 | typenum 1.20.1 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/typenum/typenum-1.20.1.crate) | [LICENSE](#document-91); [LICENSE-APACHE](#document-92); [LICENSE-MIT](#document-93) |
 | unicode-ident 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | [source](https://static.crates.io/crates/unicode-ident/unicode-ident-1.0.27.crate) | [LICENSE-APACHE](#document-1); [LICENSE-MIT](#document-2); [LICENSE-UNICODE](#document-94) |
 | unicode-normalization 0.1.26 | (MIT OR Apache-2.0) AND Unicode-3.0 | [source](https://static.crates.io/crates/unicode-normalization/unicode-normalization-0.1.26.crate) | [COPYRIGHT](#document-95); [LICENSE-APACHE](#document-7); [LICENSE-MIT](#document-40); [LICENSE-UNICODE](#document-94) |
