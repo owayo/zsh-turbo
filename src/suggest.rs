@@ -1,6 +1,6 @@
 use crate::{project_tasks, task_usage};
 use std::collections::{HashMap, hash_map::Entry};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// サジェストの検索戦略
 pub enum Strategy {
@@ -109,7 +109,7 @@ fn history_candidates_rev(text: &[u8]) -> impl Iterator<Item = &str> {
 /// 同程度の一致では使用頻度と新しさを優先する。
 pub fn get_suggestion(
     query: &str,
-    history_file: Option<&str>,
+    history_file: Option<&Path>,
     strategy: &Strategy,
     task_usage: Option<&Path>,
 ) -> Option<String> {
@@ -131,7 +131,7 @@ pub fn get_suggestion(
 pub fn preferred_task(
     query: &str,
     tasks: &[(String, String)],
-    history_file: Option<&str>,
+    history_file: Option<&Path>,
     task_usage: Option<&Path>,
 ) -> Option<usize> {
     // 候補が 1 つなら選ぶまでもないので、記録と履歴を読まずに済ませる
@@ -143,8 +143,8 @@ pub fn preferred_task(
         (Some(path), Ok(cwd)) => task_usage::usage(path, &cwd, command, task_usage::now()),
         _ => HashMap::new(),
     };
-    let history = resolve_history_path(history_file)
-        .and_then(|path| read_history(&path))
+    let history = history_file
+        .and_then(read_history)
         .map(|text| task_calls(command, &text))
         .unwrap_or_default();
     task_usage::preferred(
@@ -178,16 +178,14 @@ fn task_calls(command: &str, text: &[u8]) -> HashMap<String, task_usage::History
 
 pub fn get_history_suggestion(
     query: &str,
-    history_file: Option<&str>,
+    history_file: Option<&Path>,
     strategy: &Strategy,
 ) -> Option<String> {
     if query.is_empty() {
         return None;
     }
 
-    let history_path = resolve_history_path(history_file)?;
-
-    let text = read_history(&history_path)?;
+    let text = read_history(history_file?)?;
     search_text(query, &text, strategy)
 }
 
@@ -256,13 +254,13 @@ fn ranked_candidates(query: &str, text: &[u8], strategy: &Strategy, max: usize) 
         .collect()
 }
 
-pub fn get_completions(prefix: &str, history_file: Option<&str>, max: usize) -> Vec<String> {
+pub fn get_completions(prefix: &str, history_file: Option<&Path>, max: usize) -> Vec<String> {
     get_completions_with_strategy(prefix, history_file, &Strategy::Prefix, max)
 }
 
 pub fn get_completions_with_strategy(
     query: &str,
-    history_file: Option<&str>,
+    history_file: Option<&Path>,
     strategy: &Strategy,
     max: usize,
 ) -> Vec<String> {
@@ -273,7 +271,7 @@ pub fn get_completions_with_strategy(
     if project.len() == max {
         return project;
     }
-    let Some(text) = resolve_history_path(history_file).and_then(|path| read_history(&path)) else {
+    let Some(text) = history_file.and_then(read_history) else {
         return project;
     };
     for candidate in ranked_candidates(query, &text, strategy, max) {
@@ -301,12 +299,6 @@ fn fuzzy_match(query: &str, target: &str) -> bool {
         }
     }
     true
-}
-
-/// 検索する履歴ファイル。呼び出し側 (main の `resolve_history_file`) が決めたパスだけを使い、
-/// 指定が無ければ履歴を使わない (実行場所のない共通の履歴へ暗黙に切り替えない)。
-fn resolve_history_path(history_file: Option<&str>) -> Option<PathBuf> {
-    history_file.filter(|s| !s.is_empty()).map(PathBuf::from)
 }
 
 /// zsh 拡張履歴形式をパース: ": <timestamp>:<duration>;<command>"
@@ -578,21 +570,6 @@ mod tests {
     }
 
     // -------------------------------------------------------
-    // 履歴パス解決のテスト
-    // -------------------------------------------------------
-
-    #[test]
-    fn resolve_history_path_明示的パスを優先() {
-        let path = resolve_history_path(Some("/tmp/test_history"));
-        assert_eq!(path, Some(PathBuf::from("/tmp/test_history")));
-    }
-
-    #[test]
-    fn resolve_history_path_指定が無ければ共通の履歴へ切り替えない() {
-        assert_eq!(resolve_history_path(None), None);
-    }
-
-    // -------------------------------------------------------
     // 履歴読み込みのテスト
     // -------------------------------------------------------
 
@@ -629,8 +606,8 @@ mod tests {
 
     #[test]
     fn read_history_存在しないファイルはnone() {
-        let path = PathBuf::from("/tmp/nonexistent_history_xyz_999");
-        assert!(read_history(&path).is_none());
+        let path = Path::new("/tmp/nonexistent_history_xyz_999");
+        assert!(read_history(path).is_none());
     }
 
     // -------------------------------------------------------
@@ -647,7 +624,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("hist");
         std::fs::write(&path, "git status\ngit push\nls -la\n").unwrap();
-        let result = get_suggestion("git", Some(path.to_str().unwrap()), &Strategy::Prefix, None);
+        let result = get_suggestion("git", Some(&path), &Strategy::Prefix, None);
         assert!(result.is_some());
         assert!(result.unwrap().starts_with("git"));
     }
@@ -666,7 +643,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("hist");
         std::fs::write(&path, "git push\ngit push\ngit push\n").unwrap();
-        let results = get_completions("git", Some(path.to_str().unwrap()), 10);
+        let results = get_completions("git", Some(&path), 10);
         assert_eq!(results.len(), 1, "重複が除外されていない");
     }
 
@@ -675,7 +652,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("hist");
         std::fs::write(&path, "git push\ngit pull\ngit status\ngit log\n").unwrap();
-        let results = get_completions("git", Some(path.to_str().unwrap()), 2);
+        let results = get_completions("git", Some(&path), 2);
         assert!(results.len() <= 2, "max を超えている: {}", results.len());
     }
 
@@ -685,7 +662,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("hist");
         std::fs::write(&path, "git push\ngit pull\n").unwrap();
-        let results = get_completions("git", Some(path.to_str().unwrap()), 0);
+        let results = get_completions("git", Some(&path), 0);
         assert!(
             results.is_empty(),
             "max=0 で結果が返っている: {:?}",
@@ -720,7 +697,7 @@ mod tests {
         }
         std::fs::write(&path, &content).unwrap();
         // max を大きくして全候補を取得
-        let results = get_completions("git", Some(path.to_str().unwrap()), 100);
+        let results = get_completions("git", Some(&path), 100);
         // 先頭のコマンドも取得できる
         assert!(
             results.iter().any(|r| r == unique_cmd),
@@ -738,12 +715,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("hist");
         std::fs::write(&path, "git push\n").unwrap();
-        let result = get_suggestion(
-            "git",
-            Some(path.to_str().unwrap()),
-            &Strategy::Substring,
-            None,
-        );
+        let result = get_suggestion("git", Some(&path), &Strategy::Substring, None);
         // prefix マッチが先に試されるため "git push" が返る
         assert_eq!(result, Some("git push".to_string()));
     }
@@ -753,12 +725,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("hist");
         std::fs::write(&path, "docker run nginx\n").unwrap();
-        let result = get_suggestion(
-            "nginx",
-            Some(path.to_str().unwrap()),
-            &Strategy::Fuzzy,
-            None,
-        );
+        let result = get_suggestion("nginx", Some(&path), &Strategy::Fuzzy, None);
         // substring マッチにより "docker run nginx" が返る
         assert_eq!(result, Some("docker run nginx".to_string()));
     }
@@ -767,7 +734,7 @@ mod tests {
     fn get_suggestion_存在しないファイルはnone() {
         let result = get_suggestion(
             "git",
-            Some("/tmp/nonexistent_history_xyz_999"),
+            Some(Path::new("/tmp/nonexistent_history_xyz_999")),
             &Strategy::Prefix,
             None,
         );
@@ -776,7 +743,11 @@ mod tests {
 
     #[test]
     fn get_completions_存在しないファイルは空vec() {
-        let results = get_completions("git", Some("/tmp/nonexistent_history_xyz_999"), 10);
+        let results = get_completions(
+            "git",
+            Some(Path::new("/tmp/nonexistent_history_xyz_999")),
+            10,
+        );
         assert!(results.is_empty());
     }
 
@@ -890,7 +861,7 @@ mod tests {
             "git status\ngit push\ngit status\ngit pull\ngit push\n",
         )
         .unwrap();
-        let results = get_completions("git", Some(path.to_str().unwrap()), 10);
+        let results = get_completions("git", Some(&path), 10);
         assert_eq!(results.len(), 3, "重複除外後は 3 件: {:?}", results);
     }
 
@@ -923,12 +894,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("hist");
         std::fs::write(&path, metafy(": 1700000000:0;echo 日本語テスト\n")).unwrap();
-        let result = get_suggestion(
-            "echo 日",
-            Some(path.to_str().unwrap()),
-            &Strategy::Prefix,
-            None,
-        );
+        let result = get_suggestion("echo 日", Some(&path), &Strategy::Prefix, None);
         assert_eq!(result, Some("echo 日本語テスト".to_string()));
     }
 
@@ -1046,7 +1012,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("hist");
         std::fs::write(&path, "echo foo\\\necho bar\necho baz\n").unwrap();
-        let results = get_completions("echo", Some(path.to_str().unwrap()), 10);
+        let results = get_completions("echo", Some(&path), 10);
         assert_eq!(results, vec!["echo baz".to_string()]);
     }
 
@@ -1068,30 +1034,10 @@ mod tests {
         let path = dir.path().join("hist");
         // 最終行が改行なし = zsh が追記中
         std::fs::write(&path, "git status\ngit push --forc").unwrap();
-        let result = get_suggestion(
-            "git pu",
-            Some(path.to_str().unwrap()),
-            &Strategy::Prefix,
-            None,
-        );
+        let result = get_suggestion("git pu", Some(&path), &Strategy::Prefix, None);
         assert_eq!(result, None);
-        let result = get_suggestion(
-            "git s",
-            Some(path.to_str().unwrap()),
-            &Strategy::Prefix,
-            None,
-        );
+        let result = get_suggestion("git s", Some(&path), &Strategy::Prefix, None);
         assert_eq!(result, Some("git status".to_string()));
-    }
-
-    // ---------------------------------------------------------------
-    // 履歴パス解決の空文字列扱い
-    // ---------------------------------------------------------------
-
-    #[test]
-    fn resolve_history_path_空文字列指定は未設定として扱う() {
-        // 空パスをそのまま開こうとしないこと
-        assert_eq!(resolve_history_path(Some("")), None);
     }
 
     // ---------------------------------------------------------------
@@ -1108,12 +1054,7 @@ mod tests {
             content.push_str("ls -la\n");
         }
         std::fs::write(&path, &content).unwrap();
-        let result = get_suggestion(
-            "git uni",
-            Some(path.to_str().unwrap()),
-            &Strategy::Prefix,
-            None,
-        );
+        let result = get_suggestion("git uni", Some(&path), &Strategy::Prefix, None);
         assert_eq!(result, Some("git unique-head-cmd".to_string()));
     }
 
@@ -1124,12 +1065,7 @@ mod tests {
         let content = format!("git target\n{}\necho git recent\n", "x".repeat(65_536));
         std::fs::write(&path, content).unwrap();
 
-        let result = get_suggestion(
-            "git",
-            Some(path.to_str().unwrap()),
-            &Strategy::Substring,
-            None,
-        );
+        let result = get_suggestion("git", Some(&path), &Strategy::Substring, None);
         assert_eq!(result, Some("git target".to_string()));
     }
 
@@ -1140,9 +1076,9 @@ mod tests {
         let content = format!("{}\\\ngit fake\n", "x".repeat(65_536));
         std::fs::write(&path, content).unwrap();
 
-        let result = get_suggestion("git", Some(path.to_str().unwrap()), &Strategy::Prefix, None);
+        let result = get_suggestion("git", Some(&path), &Strategy::Prefix, None);
         assert_eq!(result, None);
-        let completions = get_completions("git", Some(path.to_str().unwrap()), 10);
+        let completions = get_completions("git", Some(&path), 10);
         assert!(completions.is_empty());
     }
 }
@@ -1158,7 +1094,7 @@ mod ranking_tests {
         let mut bytes = tests::metafy("cat valid\ncat �.txt\n");
         bytes.extend_from_slice(b"cat \xff\xfe.txt\n");
         std::fs::write(&path, bytes).unwrap();
-        let file = Some(path.to_str().unwrap());
+        let file = Some(path.as_path());
         assert_eq!(
             get_history_suggestion("cat ", file, &Strategy::Prefix).as_deref(),
             Some("cat �.txt")

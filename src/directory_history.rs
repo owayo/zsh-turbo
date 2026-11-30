@@ -106,11 +106,10 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let store = tmp.path().join("task-usage.json");
         let path = path_in(tmp.path(), &store).unwrap();
-        let history = path.to_str().unwrap();
         for (line, query) in [("touch file\\ ", "touch"), ("echo dir\\", "echo")] {
             assert!(record(line, tmp.path(), &store).unwrap());
             assert_eq!(
-                get_history_suggestion(query, Some(history), &Strategy::Prefix).as_deref(),
+                get_history_suggestion(query, Some(&path), &Strategy::Prefix).as_deref(),
                 Some(line)
             );
         }

@@ -93,6 +93,70 @@ fn 候補とghostと履歴メニューは現在のディレクトリだけを検
 }
 
 #[test]
+fn 空の履歴パスを指定するとディレクトリ別履歴を検索する() {
+    let tmp = setup();
+    let root = tmp.path();
+    record(root, "app", "echo directory-history");
+
+    for (subcommand, expected) in [
+        ("suggest", "echo directory-history"),
+        ("complete", "echo directory-history\n"),
+    ] {
+        assert_eq!(
+            output(cli(root, "app").args([subcommand, "--history-file", "", "--", "echo dir"])),
+            expected
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn ディレクトリ別履歴を選ぶとき明示パスのバイト列に左右されない() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
+    let tmp = setup();
+    let root = tmp.path();
+    record(root, "app", "echo directory-history");
+
+    let mut command = cli(root, "app");
+    command
+        .args(["suggest", "--directory-history", "--history-file"])
+        .arg(OsStr::from_bytes(b"history-\xff"))
+        .args(["--", "echo dir"]);
+    assert_eq!(output(&mut command), "echo directory-history");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn utf8でない状態ディレクトリと履歴ファイルのパスを保持する() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
+    let tmp = setup();
+    let root = tmp.path().join(OsStr::from_bytes(b"profile-\xff"));
+    std::fs::create_dir_all(root.join("app")).unwrap();
+    record(&root, "app", "echo directory-history");
+    assert_eq!(
+        output(cli(&root, "app").args(["suggest", "--", "echo dir"])),
+        "echo directory-history"
+    );
+    assert_eq!(
+        output(cli(&root, "app").args(["complete", "--", "echo dir"])),
+        "echo directory-history\n"
+    );
+
+    let history = root.join("history");
+    std::fs::write(&history, "echo explicit-history\n").unwrap();
+    let mut command = cli(&root, "app");
+    command
+        .args(["suggest", "--history-file"])
+        .arg(history)
+        .args(["--", "echo exp"]);
+    assert_eq!(output(&mut command), "echo explicit-history");
+}
+
+#[test]
 fn 日本語とコロンで始まる通常コマンドを保持し空白や制御文字や長すぎる行は記録しない() {
     let tmp = setup();
     let root = tmp.path();
@@ -159,8 +223,19 @@ fn 実際のpreexecは通常コマンドも実行前のディレクトリに記�
     let root = tmp.path();
     let quote = |text: &str| format!("'{}'", text.replace('\'', "'\\''"));
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("shell/init.zsh");
+    // 二つの非同期記録のどちらが先に終わっても、両方が読めるまで待つ。
     let script = format!(
-        "source {}\nZSH_TURBO_CMD={}\n_zsh_turbo_preexec 'echo 日本語'\ncd ../desktop\n_zsh_turbo_preexec 'pnpm tauri:build'\nrepeat 100; do [[ \"$(\"$ZSH_TURBO_CMD\" suggest pn)\" == 'pnpm tauri:build' ]] && break; sleep 0.05; done\n",
+        r#"source {}
+ZSH_TURBO_CMD={}
+_zsh_turbo_preexec 'echo 日本語'
+cd ../desktop
+_zsh_turbo_preexec 'pnpm tauri:build'
+repeat 100; do
+    [[ "$("$ZSH_TURBO_CMD" suggest pn)" == 'pnpm tauri:build' &&
+       "$(cd ../app && "$ZSH_TURBO_CMD" suggest echo)" == 'echo 日本語' ]] && break
+    sleep 0.05
+done
+"#,
         quote(source.to_str().unwrap()),
         quote(env!("CARGO_BIN_EXE_zsh-turbo")),
     );

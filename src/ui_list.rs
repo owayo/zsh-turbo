@@ -26,7 +26,7 @@ const MIN_FIT_COLUMNS: usize = 8;
 pub struct Request<'a> {
     pub buffer: &'a str,
     pub completions: &'a [completion::Registration],
-    pub history_file: Option<&'a str>,
+    pub history_file: Option<&'a Path>,
     pub strategy: &'a suggest::Strategy,
     /// `suggest.max_suggestions`。入力中の表示行数の上限、0 で一覧なし
     pub max: usize,
@@ -395,7 +395,7 @@ mod tests {
         Request {
             buffer,
             completions: &[],
-            history_file: Some(history_file),
+            history_file: Some(Path::new(history_file)),
             strategy: &suggest::Strategy::Prefix,
             max: 10,
             columns: 0,

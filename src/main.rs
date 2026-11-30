@@ -1,4 +1,6 @@
 use clap::{CommandFactory, Parser, Subcommand, ValueHint};
+use std::ffi::OsString;
+use std::path::PathBuf;
 
 mod completion;
 mod config;
@@ -67,7 +69,7 @@ enum Commands {
         prefix: String,
         /// zsh 履歴ファイルのパス
         #[arg(long, allow_hyphen_values = true, value_hint = ValueHint::FilePath)]
-        history_file: Option<String>,
+        history_file: Option<OsString>,
         /// ディレクトリごとの履歴を使う (シェル連携用)
         #[arg(long, hide = true)]
         directory_history: bool,
@@ -107,7 +109,7 @@ enum Commands {
         prefix: String,
         /// zsh 履歴ファイルのパス
         #[arg(long, allow_hyphen_values = true, value_hint = ValueHint::FilePath)]
-        history_file: Option<String>,
+        history_file: Option<OsString>,
         /// ディレクトリごとの履歴を使う (シェル連携用)
         #[arg(long, hide = true)]
         directory_history: bool,
@@ -197,19 +199,25 @@ fn suggest_highlight_style(value: &str) -> String {
 /// 検索する履歴ファイルを決める。`--directory-history` か、`--history-file` が未指定・空なら
 /// ディレクトリ別履歴を使う。保存先が決まらなければ `None` を返し、履歴を使わない
 /// (共通の履歴へフォールバックしない)。
-fn resolve_history_file(history_file: Option<String>, directory_history: bool) -> Option<String> {
+fn resolve_history_file(
+    history_file: Option<OsString>,
+    directory_history: bool,
+) -> Option<PathBuf> {
     resolve_history_file_with(history_file, directory_history, directory_history::path)
 }
 
 fn resolve_history_file_with(
-    history_file: Option<String>,
+    history_file: Option<OsString>,
     directory_history: bool,
-    directory_path: impl FnOnce() -> Option<std::path::PathBuf>,
-) -> Option<String> {
-    if directory_history || history_file.as_deref().is_none_or(str::is_empty) {
-        directory_path().map(|path| path.to_string_lossy().into_owned())
+    directory_path: impl FnOnce() -> Option<PathBuf>,
+) -> Option<PathBuf> {
+    if directory_history {
+        directory_path()
     } else {
         history_file
+            .filter(|path| !path.is_empty())
+            .map(PathBuf::from)
+            .or_else(directory_path)
     }
 }
 
@@ -573,12 +581,12 @@ mod tests {
 
     #[test]
     fn 履歴ファイルは明示された空でないパスだけを使いそれ以外はディレクトリ別履歴にする() {
-        let dir = || Some(std::path::PathBuf::from("/state/history/abc"));
-        let explicit = Some("/tmp/hist".to_string());
-        let directory = Some("/state/history/abc".to_string());
+        let dir = || Some(PathBuf::from("/state/history/abc"));
+        let explicit = Some(OsString::from("/tmp/hist"));
+        let directory = dir();
         assert_eq!(resolve_history_file_with(None, false, dir), directory);
         assert_eq!(
-            resolve_history_file_with(Some(String::new()), false, dir),
+            resolve_history_file_with(Some(OsString::new()), false, dir),
             directory
         );
         assert_eq!(
@@ -588,7 +596,7 @@ mod tests {
         // 明示されたパスではディレクトリ別履歴の保存先を求めない
         assert_eq!(
             resolve_history_file_with(explicit.clone(), false, || unreachable!()),
-            explicit
+            Some(PathBuf::from("/tmp/hist"))
         );
         // 空白だけのパスは空文字列と同一視しない
         assert_eq!(
@@ -1503,7 +1511,7 @@ _zsh_turbo_line_pre_redraw
             .expect("suggest が `-` 始まりの --history-file を受け付けるべき");
         match cli.command {
             Commands::Suggest { history_file, .. } => {
-                assert_eq!(history_file.as_deref(), Some("-x"))
+                assert_eq!(history_file, Some(OsString::from("-x")))
             }
             _ => panic!("Suggest サブコマンドのはず"),
         }
@@ -1532,7 +1540,7 @@ _zsh_turbo_line_pre_redraw
             .expect("complete が `-` 始まりの --history-file を受け付けるべき");
         match cli.command {
             Commands::Complete { history_file, .. } => {
-                assert_eq!(history_file.as_deref(), Some("-x"))
+                assert_eq!(history_file, Some(OsString::from("-x")))
             }
             _ => panic!("Complete サブコマンドのはず"),
         }
