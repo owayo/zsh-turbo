@@ -189,24 +189,32 @@ pub fn truncate_path(path: &str, max_components: usize, symbol: &str) -> String 
 }
 
 pub fn has_marker_file(dir: &Path, markers: &[&str]) -> bool {
-    let mut current = Some(dir);
-    while let Some(d) = current {
-        for marker in markers {
-            if marker.contains('*') {
-                if let Ok(entries) = std::fs::read_dir(d) {
-                    let suffix = marker.trim_start_matches('*');
-                    for entry in entries.flatten() {
-                        let name = entry.file_name();
-                        if name.to_string_lossy().ends_with(suffix) {
-                            return true;
-                        }
-                    }
-                }
-            } else if d.join(marker).exists() {
-                return true;
-            }
+    let suffixes: Vec<_> = markers
+        .iter()
+        .filter(|marker| marker.contains('*'))
+        .map(|marker| marker.trim_start_matches('*'))
+        .collect();
+    for ancestor in dir.ancestors() {
+        if markers
+            .iter()
+            .filter(|marker| !marker.contains('*'))
+            .any(|marker| ancestor.join(marker).exists())
+        {
+            return true;
         }
-        current = d.parent();
+        // 接尾辞が複数あっても、各ディレクトリの一覧は一度だけ読む。
+        if !suffixes.is_empty()
+            && let Ok(mut entries) = std::fs::read_dir(ancestor)
+            && entries.any(|entry| {
+                entry.is_ok_and(|entry| {
+                    let name = entry.file_name();
+                    let name = name.to_string_lossy();
+                    suffixes.iter().any(|&suffix| name.ends_with(suffix))
+                })
+            })
+        {
+            return true;
+        }
     }
     false
 }
@@ -471,6 +479,20 @@ mod tests {
         std::fs::create_dir(&child).unwrap();
         std::fs::write(parent.path().join("Cargo.toml"), "").unwrap();
         assert!(has_marker_file(&child, &["Cargo.toml"]));
+    }
+
+    #[test]
+    fn 親の複数の接尾辞と子の固定名を同じ探索で判定する() {
+        let parent = tempfile::tempdir().unwrap();
+        let child = parent.path().join("subdir");
+        std::fs::create_dir(&child).unwrap();
+        std::fs::write(parent.path().join("module.tofu.json"), "{}").unwrap();
+        let markers = ["*.tf", "*.tf.json", "*.tofu", "*.tofu.json", ".terraform"];
+        assert!(has_marker_file(&child, &markers));
+        std::fs::remove_file(parent.path().join("module.tofu.json")).unwrap();
+        assert!(!has_marker_file(&child, &markers));
+        std::fs::create_dir(child.join(".terraform")).unwrap();
+        assert!(has_marker_file(&child, &markers));
     }
 
     // ── find_up のテスト ────────────────────────────────────────
