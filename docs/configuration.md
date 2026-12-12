@@ -117,8 +117,8 @@ Custom segment commands run through the shell with a 500ms timeout. Only stdout 
 
 | Segment          | Description                          |
 | ---------------- | ------------------------------------ |
-| `dir`            | Current directory with truncation    |
-| `git`            | Branch, staged/modified/untracked    |
+| `dir`            | Current directory. `prompt.dir.truncation_length` keeps the last 3 levels by default. Set it to `0` to show all levels with the configured home symbol. |
+| `git`            | Branch name, including full-width spaces, and counts of staged, modified and untracked files |
 | `status`         | Non-zero exit code                   |
 | `duration`       | Command execution time (>2s)         |
 | `time`           | Current time (HH:MM:SS)             |
@@ -173,7 +173,7 @@ Task names are read from files in the current directory:
 
 | Command | Definition |
 | --- | --- |
-| `make <target>` | `GNUmakefile`, `makefile`, or `Makefile` (first found) |
+| `make <target>` | First available `GNUmakefile`, `makefile`, or `Makefile`. Includes double-colon rules such as `build::` and skips variable assignments such as `OUT :::= value`. |
 | `npm run <script>`, `npm run-script <script>`, `pnpm run <script>`, `bun run <script>`, `yarn run <script>` | `package.json` scripts |
 | `uv run <script>` | `pyproject.toml` `[project.scripts]` |
 | `deno task <name>` | `deno.json` or `deno.jsonc` tasks, plus `package.json` scripts |
@@ -224,6 +224,8 @@ The public `suggest` / `complete` commands use this history by default. An expli
 
 When neither `XDG_STATE_HOME` nor the home directory provides an absolute storage path, history is unavailable and nothing is saved in the working directory. Task and file lists continue to work. Reading explicit zsh history files restores escaped trailing spaces and non-extended `\:` entries; multiline continuation fragments are excluded even when the line ends in multiple backslashes.
 
+If a malformed zsh escape would consume a line break or create a new one, the affected entry is skipped. Other complete entries remain searchable.
+
 ## File list
 
 Typing a word that contains `/` lists the entries of that directory below the input. The part after the last `/` filters names by prefix, ignoring case and Unicode normalization, so names typed with an input method also match the decomposed (NFD) names that macOS often stores. Exact-case matches come first, then directories (shown with a trailing `/`), then the other names in order. Dotfiles appear only when the typed name starts with `.`. A regular file whose name already matches exactly is not listed while you type. The Down menu lists it and selects the file or directory whose name matches what you typed (with `alpha/` and `alpha.txt`, typing `alpha` selects `alpha/`).
@@ -233,6 +235,8 @@ The list also follows `--opt=./path`, `VAR=./path`, and redirection targets such
 While you type, up to **Suggest → Max Suggestions** rows are shown and `…` marks more; 0 turns the list off. The entry matching the ghost suggestion is shown in the selection's cyan, and the list scrolls until it is visible when it does not fit. Down selects the entry matching the ghost suggestion (or the first entry), Up/Down (or Shift+Tab to move up) move, and the menu scrolls through up to 256 matches. Typing in the menu continues the input from its end and filters the list in place, as with tasks (see [project task completion](#project-task-completion)). Tab or Enter replaces the partial name with the selected one, escaping special characters or continuing the quote you opened. A directory keeps the quote open and switches the list to its contents; a file closes the quote and is followed by a space. Esc cancels only the selection; Ctrl+C also closes the list until you edit the input. Either way, the characters you typed stay in the input. When history offers no continuation, the first entry also appears as ghost text for Tab. Lines recalled with Up/Down or Ctrl+R do not show the list, so Down keeps moving through history. Long names are shortened with `…` to fit the terminal width. A directory read stops after 50,000 entries or 150 ms, and the count is then shown as `N+`.
 
 ## CLI completion registration
+
+Help-based completion recognizes indented options from the first line, including help with CRLF line endings. For an option such as `--output FILE1`, Tab offers files for the argument.
 
 Open **Completions** in `zsh-turbo configure`. The first screen lists registered commands. Use Up/Down and Enter to open a command's settings. Press `n` to add a CLI; cancelling the name edit discards the draft. Use Enter to edit settings, Esc to return to the list, Backspace (⌫) or `d` twice to confirm removal, and `s` to save. Press `r` to rebuild changed caches or `Shift+R` to force all saved registrations to rebuild. Both actions also appear as selectable rows in the details. Progress and results stay visible while you continue using the TUI. Restart zsh after adding, disabling, or removing registrations. Cache refreshes for existing registrations take effect in running shells.
 

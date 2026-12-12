@@ -29,9 +29,10 @@
 - Taskfile の `internal` は明示値を優先し、`<<` の多段継承とマージ列の優先順位も反映する。タスク名は数値に見える名前も元の表記のまま保つ。
 - オートサジェストのハイライト設定は zsh の `region_highlight` 形式（例: `fg=8`）で扱う。Rust 側の色名（例: `bright_black`）をそのまま渡さないこと。
 - zsh から渡る `$BUFFER` やエイリアス/関数名は `-` 始まりも有り得るため、それらを受ける CLI 引数には `#[arg(allow_hyphen_values = true)]` を付ける。positional の `buffer`/`prefix` だけでなく、`highlight --aliases`/`--functions`、`suggest --strategy`、`suggest`/`complete --history-file` などのオプションも対象（`-` 始まりの値で clap が exit 2 になり、ハイライト等が無言で停止する）。
-- `git status -b` のヘッダーは `## No commits yet on <branch>` (unborn) や `## HEAD (no branch)` (detached) のような特殊形式を返す。`parse_git_branch` で網羅する。
+- `git status -b` のヘッダーは `## No commits yet on <branch>` (unborn) や `## HEAD (no branch)` (detached) のような特殊形式を返す。`parse_git_branch` では半角空白と `...` を区切りとする。ブランチ名の末尾の全角空白も有効なので、標準出力を `trim` しない。
+- `prompt.dir.truncation_length = 0` は全階層を表示する。ルートの `/` とホーム記号もそのまま返す。
 - zsh 拡張履歴 `: <ts>:<dur>;<cmd>` の判定は timestamp/duration が数字であることを必ず検証する。`: echo a;cmd` のような通常履歴を誤って分割しないこと。
-- zsh histfile は非 ASCII バイトを metafy（`0x83` + `byte^0x20`）して保存するため、読み込み時は必ず `unmetafy` してから UTF-8 変換する。復元しないと日本語履歴の候補が文字化けし、生 UTF-8 のクエリと一致しない。テストで履歴ファイルを作る際も metafied 形式で書くこと（Meta ペアの 2 バイト目は 0x80 以上のため改行と衝突せず、行分割の前後どちらで unmetafy しても安全）。
+- zsh histfile は `0x83` と `byte^0x20` のペアを `unmetafy` してから UTF-8 に変換する。テストも metafied 形式で書く。後続バイトが ASCII の場合は NUL を表す半角空白だけが有効。壊れたペアでは後続バイトを消費せず、改行と継続行の境界を保って不正な行を除外する。
 - zsh histfile の複数行コマンドは内部改行が `\`+LF で書かれる。`\\` を含むすべての `\` 終端の行とその継続行は、1 行プロトコルで運べないため候補から除外する（`history_candidates_rev`）。`\` と空白で終わる単一行コマンドには保存時に空白を 1 つ足し、`history_command` でその 1 つだけを外す。非拡張形式の `\:` で始まる行はコロンのエスケープも復元する。
 - 履歴は `read_history` で全体を読み、metafy を同じバイトバッファ内で復元する。`history_candidates_rev` は継続行を除外した後に行ごとに UTF-8 を検証し、不正な行だけを捨てる。置換文字への変換で、保存されたものとは別のコマンドを候補にしない。元から U+FFFD を含む正常な行は保持する。
 - サジェストはファイル全体で前方一致 → 部分一致 → 曖昧一致の順に選ぶ。部分一致の開始位置と曖昧一致の長さはバイト数ではなく文字数で比較する。
@@ -132,6 +133,9 @@
 
 - `package` セグメントとタスク補完は共通の `small_file::read_project_text` でプロジェクト定義を読み、容量上限と先頭の UTF-8 BOM の扱いをそろえる。
 - フォント設定は独立したコメント行だけを管理マーカーとして扱い、バックアップは作成時から所有者だけが読み書きできる権限にする。
+
+- ヘルプは標準出力・標準エラーともに先頭の字下げを保持する。引数名の `FILE1` や `SHA256` は値を取る指定として扱い、数字だけの語や `-4` は値名にしない。
+- Makefile の `:=`・`::=`・`:::=` は代入として候補から除き、`build::` のような二重コロン規則は残す。
 
 ## ローカル検証
 

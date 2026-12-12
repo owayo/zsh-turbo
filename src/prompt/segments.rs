@@ -1196,8 +1196,8 @@ fn parse_git_branch(header: &str) -> String {
     let branch = if let Some(idx) = rest.find("...") {
         &rest[..idx]
     } else {
-        // " [ahead N]" のような付加情報は除外する。
-        rest.split_whitespace().next().unwrap_or(rest)
+        // Git の区切りは半角空白。全角空白などはブランチ名の一部。
+        rest.split(' ').next().unwrap_or(rest)
     };
     branch.to_string()
 }

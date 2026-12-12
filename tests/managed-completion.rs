@@ -93,7 +93,16 @@ fn 非ゼロ終了のヘルプも読みシムの呼び出し名を保つ() {
     )
     .unwrap();
     let actual = bin.join("actual");
-    fs::write(&actual, "#!/bin/sh\ncase \"$0\" in */demo) ;; *) exit 2 ;; esac\n[ \"$LC_ALL\" = C ] || exit 2\nprintf 'Options:\\n  --[no-]color  Colorize output\\n'\nexit 1\n").unwrap();
+    fs::write(
+        &actual,
+        r#"#!/bin/sh
+case "$0" in */demo) ;; *) exit 2 ;; esac
+[ "$LC_ALL" = C ] || exit 2
+printf '  -p, --path PATH  Select a path\r\n  --[no-]color  Colorize output\r\n' >&2
+exit 1
+"#,
+    )
+    .unwrap();
     fs::set_permissions(&actual, fs::Permissions::from_mode(0o755)).unwrap();
     symlink(&actual, bin.join("demo")).unwrap();
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_zsh-turbo"))
@@ -109,8 +118,24 @@ fn 非ゼロ終了のヘルプも読みシムの呼び出し名を保つ() {
         "demo: updated"
     );
     let script = fs::read_to_string(cache.join("zsh-turbo/managed-completions/demo.zsh")).unwrap();
+    assert!(
+        script.contains("--path=[Select a path]:PATH:_files"),
+        "{script}"
+    );
     assert!(script.contains("--color[Colorize output]"));
     assert!(script.contains("--no-color[Colorize output]"));
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_zsh-turbo"))
+        .args(["suggest", "--ui-list", "--", "demo --p"])
+        .current_dir(root.path())
+        .env("PATH", format!("{}:/bin:/usr/bin", bin.display()))
+        .env("XDG_CONFIG_HOME", &config)
+        .env("XDG_CACHE_HOME", &cache)
+        .env("XDG_STATE_HOME", root.path().join("state"))
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let list = String::from_utf8(output.stdout).unwrap();
+    assert!(list.contains("\tdemo --path \n"), "{list:?}");
 }
 
 #[cfg(unix)]

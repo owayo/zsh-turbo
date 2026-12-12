@@ -19,13 +19,20 @@ pub fn run_cmd_stdout(cmd: &str, args: &[&str]) -> Option<String> {
     run_cmd_inner(cmd, args, false, CMD_TIMEOUT)
 }
 
+/// 行頭・行末の空白にも意味のある出力を、標準エラーを混ぜずに返す。
+pub(super) fn run_cmd_raw_stdout(cmd: &str, args: &[&str]) -> Option<String> {
+    let output = run_cmd_core(cmd, args, &[], None, CMD_TIMEOUT, true)?;
+    Some(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
 pub(crate) fn run_cmd_inner(
     cmd: &str,
     args: &[&str],
     stderr_fallback: bool,
     timeout: Duration,
 ) -> Option<String> {
-    run_cmd_core(cmd, args, &[], None, stderr_fallback, timeout, true)
+    let output = run_cmd_core(cmd, args, &[], None, timeout, true)?;
+    command_text(&output, stderr_fallback).map(|text| text.trim().to_owned())
 }
 
 /// プロジェクトの設定を読まない場所。ヘルプや補完の生成は入力しただけ・バックグラウンドで動くため、
@@ -34,15 +41,8 @@ pub(crate) const NEUTRAL_DIR: &str = "/";
 
 /// 成功したときの stdout だけを返す。補完の生成コマンド向けに、プロジェクトの設定を読まない場所で実行する
 pub(crate) fn run_generator(cmd: &str, args: &[&str], timeout: Duration) -> Option<String> {
-    run_cmd_core(
-        cmd,
-        args,
-        &[],
-        Some(Path::new(NEUTRAL_DIR)),
-        false,
-        timeout,
-        true,
-    )
+    let output = run_cmd_core(cmd, args, &[], Some(Path::new(NEUTRAL_DIR)), timeout, true)?;
+    command_text(&output, false).map(|text| text.trim().to_owned())
 }
 
 /// 終了コードに関わらず出力を返す。`npm --help` のように、使い方を表示して 1 で終わるコマンド向け。
@@ -52,15 +52,20 @@ pub(crate) fn run_cmd_any_status(
     env: &[(&str, &str)],
     timeout: Duration,
 ) -> Option<String> {
-    run_cmd_core(
-        cmd,
-        args,
-        env,
-        Some(Path::new(NEUTRAL_DIR)),
-        true,
-        timeout,
-        false,
-    )
+    let output = run_cmd_core(cmd, args, env, Some(Path::new(NEUTRAL_DIR)), timeout, false)?;
+    // ヘルプの先頭行も字下げでオプションや使用例を判別する。
+    command_text(&output, true).map(|text| text.into_owned())
+}
+
+fn command_text(
+    output: &std::process::Output,
+    stderr_fallback: bool,
+) -> Option<std::borrow::Cow<'_, str>> {
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    if !stdout.trim().is_empty() {
+        return Some(stdout);
+    }
+    stderr_fallback.then(|| String::from_utf8_lossy(&output.stderr))
 }
 
 fn run_cmd_core(
@@ -68,10 +73,9 @@ fn run_cmd_core(
     args: &[&str],
     env: &[(&str, &str)],
     dir: Option<&Path>,
-    stderr_fallback: bool,
     timeout: Duration,
     require_success: bool,
-) -> Option<String> {
+) -> Option<std::process::Output> {
     let mut command = Command::new(crate::executable::resolve(cmd).ok()?);
     if let Some(dir) = dir {
         command.current_dir(dir);
@@ -139,17 +143,11 @@ fn run_cmd_core(
     if stdout_buf.len() > 4 * 1024 * 1024 || stderr_buf.len() > 4 * 1024 * 1024 {
         return None;
     }
-    let stdout = String::from_utf8_lossy(&stdout_buf).trim().to_string();
-    if !stdout.is_empty() {
-        return Some(stdout);
-    }
-
-    if !stderr_fallback {
-        return None;
-    }
-
-    // java -version のように成功時でも標準エラーへ出力するコマンドに対応する。
-    Some(String::from_utf8_lossy(&stderr_buf).trim().to_string())
+    Some(std::process::Output {
+        status,
+        stdout: stdout_buf,
+        stderr: stderr_buf,
+    })
 }
 
 fn terminate_command(child: &mut Child) {
@@ -179,6 +177,9 @@ unsafe fn kill_process_group(group: i32) -> i32 {
 }
 
 pub fn truncate_path(path: &str, max_components: usize, symbol: &str) -> String {
+    if max_components == 0 {
+        return path.to_owned();
+    }
     let parts: Vec<&str> = path.split('/').collect();
     if parts.len() <= max_components.saturating_add(1) {
         return path.to_string();
@@ -309,6 +310,13 @@ mod tests {
     fn truncate_path_empty_string() {
         // 空文字列は分割しても 1 要素 (空) なのでそのまま返る
         assert_eq!(truncate_path("", 2, "\u{2026}"), "");
+    }
+
+    #[test]
+    fn 表示階層数がゼロならルートを含めてパスを省略しない() {
+        for path in ["/", "~", "~/work/src", "/usr/local/bin"] {
+            assert_eq!(truncate_path(path, 0, "…"), path);
+        }
     }
 
     #[test]

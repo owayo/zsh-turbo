@@ -23,7 +23,7 @@ zpty -b fixture zsh -di || exit 1
     await_fixture buffer 'demogen --native ' || exit 4
     zpty -w -n fixture $'\x15demofile --file-o\t'
     await_fixture buffer 'demofile --file-option ' || exit 5
-    print -r -- $'#!/bin/sh\nprintf \'Options:\\n  --after  After update\\n\'\n' > "$TEST_ROOT/bin/demohelp"
+    print -r -- $'#!/bin/sh\nprintf \'  --output FILE1  Output file\\r\\n  --after  After update\\r\\n\'\n' > "$TEST_ROOT/bin/demohelp"
     zpty -w -n fixture $'\x15_ZSH_TURBO_COMPLETION_CHECKED=0\r'
     repeat 200; do
         drain_fixture
@@ -32,6 +32,11 @@ zpty -b fixture zsh -di || exit 1
     done
     zpty -w -n fixture $'demohelp --aft\t'
     await_fixture buffer 'demohelp --after ' || exit 6
+    # 見出しのない先頭行の引数付きオプションは、値を続けられるように補完する。
+    zpty -w -n fixture $'\x15demohelp --out\t'
+    await_fixture buffer 'demohelp --output=' || exit 11
+    zpty -w -n fixture $'sampl\t'
+    await_fixture buffer 'demohelp --output=sample-settings.toml ' || exit 12
     zpty -w -n fixture $'\x15exit\r'
     print 'MANAGED COMPLETION OK'
 } always {

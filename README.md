@@ -164,6 +164,8 @@ The shell calls `prompt`, `suggest`, `complete`, `highlight`, and `record` autom
 
 In `zsh-turbo configure`, use **Style → Rainbow palette** to choose from 14 palettes, including blue, green, ocean, sunset, pastel, and grayscale. **Prompt → Command input** switches between the same line and the next line. The palettes now separate neighboring blocks with distinct hues and light/dark backgrounds. Use **Style → Rainbow block** to select OS, directory, Git, or a custom block, then set its foreground and background independently with the 256-color picker or RGB input. Individual colors stay attached to the block when reordered and survive palette changes. The full prompt preview remains visible above the color picker and updates immediately as you choose a color or type RGB values. **Prompt → Blank lines between prompts** sets the spacing after Enter from 0 to 10 blank lines. Press `S` to save and `Esc` to close; press `Esc` again to discard unsaved changes.
 
+Set `truncation_length = 0` under `[prompt.dir]` to show every directory level. The default is three. The Git segment preserves full-width spaces in branch names.
+
 ## Key Bindings
 
 | Key         | Action                  |
