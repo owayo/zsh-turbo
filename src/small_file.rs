@@ -24,6 +24,15 @@ pub(crate) fn read_to_string(path: &Path, limit: u64) -> Option<String> {
     (text.len() as u64 <= limit).then_some(text)
 }
 
+pub(crate) fn read_project_text(path: &Path) -> Option<String> {
+    let mut text = read_to_string(path, PROJECT_FILE_LIMIT)?;
+    // npm と同様に、ファイル先頭の UTF-8 BOM を 1 個だけ外す。
+    if text.starts_with('\u{feff}') {
+        text.remove(0);
+    }
+    Some(text)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -38,6 +47,24 @@ mod tests {
         assert_eq!(read_to_string(&tmp.path().join("missing"), 7), None);
         // ディレクトリは読まない
         assert_eq!(read_to_string(tmp.path(), 7), None);
+    }
+
+    #[test]
+    fn bomは先頭の一つだけを外し元のバイト数で上限を判定する() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("package.json");
+        std::fs::write(&path, "\u{feff}\u{feff}a\u{feff}b").unwrap();
+        assert_eq!(
+            read_project_text(&path).as_deref(),
+            Some("\u{feff}a\u{feff}b")
+        );
+        let mut text = String::from("\u{feff}");
+        text.push_str(&" ".repeat(PROJECT_FILE_LIMIT as usize - text.len()));
+        std::fs::write(&path, &text).unwrap();
+        assert_eq!(read_project_text(&path).unwrap().len(), text.len() - 3);
+        text.push(' ');
+        std::fs::write(&path, text).unwrap();
+        assert!(read_project_text(&path).is_none());
     }
 
     #[cfg(unix)]

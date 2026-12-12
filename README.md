@@ -73,7 +73,7 @@ The default `unicode` font level and `ascii` do not need a Nerd Font. The `power
 | [macOS Terminal](https://support.apple.com/guide/terminal/trmltxt/mac) | The wizard shows the selected family. In the active profile, open **Terminal → Settings → Profiles → Text → Font → Change** and select it. |
 | [iTerm2](https://iterm2.com/documentation-preferences-profiles-text.html) | The wizard shows the selected family. In the active profile, open **Settings → Profiles → Text** and set **Font**. If **Use Non-ASCII Font** is enabled, set that font too. |
 
-For Ghostty and cmux, the wizard offers default, enabled (`+calt`, `+liga`), and disabled (`-calt`, `-liga`) ligatures. It previews a managed block before writing, preserves other settings, and creates a backup when replacing an existing file. A font must support these features for the flags to affect its appearance.
+For Ghostty and cmux, the wizard offers default, enabled (`+calt`, `+liga`), and disabled (`-calt`, `-liga`) ligatures. It previews the changes before writing. The wizard recognizes the opening and closing markers only on their own lines, so comments can mention them safely. Before replacing an existing configuration, it saves a backup readable only by the current user. A font must support these features for the flags to affect its appearance.
 
 Open a new terminal window after changing its font. If icons still appear as `?` or boxes, run `zsh-turbo doctor` to inspect sample glyphs.
 

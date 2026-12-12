@@ -254,10 +254,14 @@ pub fn find_up(dir: &Path, filename: &str) -> Option<std::path::PathBuf> {
     None
 }
 
-/// JSON オブジェクト直下の文字列値を取り出す。
-pub fn extract_json_value(json: &str, key: &str) -> Option<String> {
+/// package.json のルートにある名前とバージョンをまとめて読む。
+pub(super) fn package_label(json: &str) -> Option<String> {
     let value: serde_json::Value = serde_json::from_str(json).ok()?;
-    value.get(key)?.as_str().map(ToOwned::to_owned)
+    Some(format!(
+        "{}@{}",
+        value.get("name")?.as_str()?,
+        value.get("version")?.as_str()?
+    ))
 }
 
 #[cfg(test)]
@@ -411,31 +415,21 @@ mod tests {
         );
     }
 
-    // ── extract_json_value のテスト ──────────────────────────────
-
     #[test]
-    fn extract_json_value_found() {
-        let json = r#"{"name":"foo","version":"1.0"}"#;
-        assert_eq!(extract_json_value(json, "name"), Some("foo".to_string()));
-        assert_eq!(extract_json_value(json, "version"), Some("1.0".to_string()));
-    }
-
-    #[test]
-    fn extract_json_value_missing_key() {
-        let json = r#"{"name":"foo"}"#;
-        assert_eq!(extract_json_value(json, "missing"), None);
-    }
-
-    #[test]
-    fn extract_json_value_with_spaces() {
-        let json = r#"{ "name" : "bar" }"#;
-        assert_eq!(extract_json_value(json, "name"), Some("bar".to_string()));
-    }
-
-    #[test]
-    fn extract_json_value_empty_value() {
-        let json = r#"{"key":""}"#;
-        assert_eq!(extract_json_value(json, "key"), Some("".to_string()));
+    fn パッケージ名とバージョンはルート直下の文字列から取得する() {
+        for (json, expected) in [
+            (r#"{ "name": "demo", "version": "1.0" }"#, Some("demo@1.0")),
+            (
+                r#"{"scripts":{"name":"wrong"},"name":"a\"b","version":""}"#,
+                Some("a\"b@"),
+            ),
+            (r#"{"name":"demo"}"#, None),
+            (r#"{"nested":{"name":"demo"},"version":"1"}"#, None),
+            (r#"{"name":"demo","version":1}"#, None),
+            ("{", None),
+        ] {
+            assert_eq!(package_label(json).as_deref(), expected, "{json}");
+        }
     }
 
     // ── has_marker_file のテスト ────────────────────────────────
@@ -522,31 +516,6 @@ mod tests {
         // どの階層にも存在しないファイルは None を返す
         let dir = tempfile::tempdir().unwrap();
         assert_eq!(find_up(dir.path(), "no_such_file.xyz"), None);
-    }
-
-    // ── extract_json_value 追加テスト ───────────────────────────
-
-    #[test]
-    fn extract_json_value_トップレベルのみ取得する() {
-        // package.json の name/version はルート直下だけを対象にする
-        let json = r#"{"scripts":{"name":"wrong"},"name":"test"}"#;
-        assert_eq!(extract_json_value(json, "name"), Some("test".to_string()));
-    }
-
-    #[test]
-    fn extract_json_value_number_returns_none() {
-        // 値が数値の場合、文字列として解析できないため None を返す
-        let json = r#"{"count": 42, "name": "foo"}"#;
-        assert_eq!(extract_json_value(json, "count"), None);
-    }
-
-    #[test]
-    fn extract_json_value_エスケープ済み文字列を扱える() {
-        let json = r#"{"name":"foo\"bar"}"#;
-        assert_eq!(
-            extract_json_value(json, "name"),
-            Some("foo\"bar".to_string())
-        );
     }
 
     // ── run_cmd 追加テスト ──────────────────────────────────────

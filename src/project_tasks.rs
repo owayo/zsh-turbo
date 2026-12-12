@@ -1,4 +1,5 @@
 use crate::shell_words::is_blank;
+use crate::small_file::read_project_text;
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
@@ -234,15 +235,6 @@ fn matching(
         .collect()
 }
 
-fn read_small(path: &Path) -> Option<String> {
-    let text = crate::small_file::read_to_string(path, crate::small_file::PROJECT_FILE_LIMIT)?;
-    // Windows のエディタが付ける BOM は npm なども読み飛ばす
-    Some(match text.strip_prefix('\u{feff}') {
-        Some(rest) => rest.to_owned(),
-        None => text,
-    })
-}
-
 fn safe_name(name: &str) -> bool {
     // `-` 始まりはタスク名の位置でもオプションとして解釈される (`make -t` は touch モード)
     !name.is_empty()
@@ -290,7 +282,7 @@ fn make_logical_lines(text: &str) -> Vec<String> {
 fn make_targets(cwd: &Path) -> Vec<String> {
     let Some(text) = ["GNUmakefile", "makefile", "Makefile"]
         .into_iter()
-        .find_map(|name| read_small(&cwd.join(name)))
+        .find_map(|name| read_project_text(&cwd.join(name)))
     else {
         return Vec::new();
     };
@@ -339,7 +331,7 @@ fn make_targets(cwd: &Path) -> Vec<String> {
 }
 
 fn package_scripts(cwd: &Path, pnpm: bool) -> Vec<String> {
-    let Some(text) = read_small(&cwd.join("package.json")) else {
+    let Some(text) = read_project_text(&cwd.join("package.json")) else {
         return Vec::new();
     };
     let Ok(document) = serde_json::from_str::<serde_json::Value>(&text) else {
@@ -363,7 +355,7 @@ fn package_scripts(cwd: &Path, pnpm: bool) -> Vec<String> {
 }
 
 fn uv_scripts(cwd: &Path) -> Vec<String> {
-    let Some(text) = read_small(&cwd.join("pyproject.toml")) else {
+    let Some(text) = read_project_text(&cwd.join("pyproject.toml")) else {
         return Vec::new();
     };
     let Ok(document) = toml::from_str::<toml::Value>(&text) else {
@@ -389,7 +381,7 @@ fn deno_tasks(cwd: &Path) -> Vec<String> {
     let mut names = package_scripts(cwd, false);
     if let Some(text) = ["deno.json", "deno.jsonc"]
         .into_iter()
-        .find_map(|file| read_small(&cwd.join(file)))
+        .find_map(|file| read_project_text(&cwd.join(file)))
     {
         // Deno と同じく jsonc-parser の既定の設定で読む (deno.json もコメント・末尾のカンマ・
         // 引用符の無いキーを書ける)
@@ -425,7 +417,7 @@ fn mise_tasks(cwd: &Path) -> Vec<String> {
     let mut names = Vec::new();
     if let Some(text) = ["mise.toml", ".mise.toml"]
         .into_iter()
-        .find_map(|file| read_small(&cwd.join(file)))
+        .find_map(|file| read_project_text(&cwd.join(file)))
         && let Ok(document) = toml::from_str::<toml::Value>(&text)
         && let Some(tasks) = document.get("tasks").and_then(toml::Value::as_table)
     {
@@ -501,7 +493,7 @@ fn mise_file_is_executable(_path: &Path) -> bool {
 fn just_recipes(cwd: &Path) -> Vec<String> {
     let Some(text) = ["justfile", "Justfile", ".justfile"]
         .into_iter()
-        .find_map(|file| read_small(&cwd.join(file)))
+        .find_map(|file| read_project_text(&cwd.join(file)))
     else {
         return Vec::new();
     };
@@ -551,7 +543,7 @@ fn taskfile_tasks(cwd: &Path) -> Vec<String> {
         "taskfile.dist.yaml",
     ]
     .into_iter()
-    .find_map(|file| read_small(&cwd.join(file))) else {
+    .find_map(|file| read_project_text(&cwd.join(file))) else {
         return Vec::new();
     };
     if !few_brackets(&text) {

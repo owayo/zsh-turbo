@@ -421,13 +421,9 @@ fn segment_ssh(icons: &Icons) -> Option<Segment> {
 fn segment_package(icons: &Icons) -> Option<Segment> {
     let cwd = env::current_dir().ok()?;
     let pkg_path = find_up(&cwd, "package.json")?;
-    // リポジトリのファイルは信頼できないため、デバイスや FIFO で描画を止めないよう上限付きで読む
-    let content =
-        crate::small_file::read_to_string(&pkg_path, crate::small_file::PROJECT_FILE_LIMIT)?;
-    let name = extract_json_value(&content, "name")?;
-    let version = extract_json_value(&content, "version")?;
+    let content = crate::small_file::read_project_text(&pkg_path)?;
     Some(Segment {
-        text: format!("{name}@{version}"),
+        text: package_label(&content)?,
         icon: icons.package.to_string(),
         fg: Color::White,
         bg: Color::Ansi256(22),
@@ -2088,10 +2084,7 @@ mod tests {
 
     #[test]
     fn parse_vm_stat_used_pct_標準ケース() {
-        // total=64GB (64*1024*1024*1024), page=16384
-        // free=100000 pages, inactive=200000 pages, speculative=50000
-        // 合計 free pages = 350000, free bytes = 350000 * 16384 = 5.7GB
-        // used = ~58GB → 約 91%
+        // 64 GiB のうち空きは 35 万ページ × 16 KiB。使用率は切り捨てて 91%。
         let vm = "Mach Virtual Memory Statistics: (page size of 16384 bytes)\n\
                   Pages free:                              100000.\n\
                   Pages active:                           1000000.\n\

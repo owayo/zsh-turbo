@@ -131,7 +131,7 @@ term_shell_integration = "auto" # auto, 1（有効）, 0（無効）
 | `direnv`         | direnv で読み込まれたディレクトリ（`DIRENV_DIR`） |
 | `nix_shell`      | Nix shell モード（`pure` / `impure`） |
 | `ssh`            | SSH セッション（user@host）          |
-| `package`        | package.json の name@version         |
+| `package`        | 現在のディレクトリから上へ探した最寄りの `package.json` の `name@version`（UTF-8 BOM 対応） |
 | `jobs`           | バックグラウンドジョブ数             |
 | `os_icon`        | OS アイコン（macOS/Linux）           |
 | `user`           | ユーザー名（root/SSH 時のみ）        |

@@ -131,7 +131,7 @@ Custom segment commands run through the shell with a 500ms timeout. Only stdout 
 | `direnv`         | direnv-loaded directory (`DIRENV_DIR`) |
 | `nix_shell`      | Nix shell mode (`pure` / `impure`)   |
 | `ssh`            | SSH session (user@host)              |
-| `package`        | package.json name@version            |
+| `package`        | `name@version` from the nearest `package.json`, including files with a UTF-8 BOM |
 | `jobs`           | Background job count                 |
 | `os_icon`        | OS icon (macOS/Linux)                |
 | `user`           | Username (root/SSH only)             |

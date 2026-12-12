@@ -1,4 +1,4 @@
-use std::fs::{self, OpenOptions};
+use std::fs;
 use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -420,47 +420,41 @@ fn managed_block(family: Option<&str>, ligatures: usize) -> io::Result<String> {
 
 fn update_config(previous: &str, family: Option<&str>, ligatures: usize) -> io::Result<String> {
     let block = managed_block(family, ligatures)?;
-    let starts: Vec<usize> = previous.match_indices(START).map(|(i, _)| i).collect();
-    let ends: Vec<usize> = previous.match_indices(END).map(|(i, _)| i).collect();
-    if starts.len() != ends.len()
-        || starts.len() > 1
-        || starts
-            .first()
-            .zip(ends.first())
-            .is_some_and(|(s, e)| s >= e)
-    {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            "font managed block is incomplete or duplicated",
-        ));
-    }
-    if let (Some(&start), Some(&end)) = (starts.first(), ends.first()) {
-        let tail = end + END.len();
-        let mut result = previous.to_string();
-        let line_ending = if previous.contains("\r\n") {
-            "\r\n"
-        } else {
-            "\n"
-        };
-        result.replace_range(start..tail, &block.replace('\n', line_ending));
-        Ok(result)
+    let mut offset = 0;
+    let mut markers = previous.split_inclusive('\n').filter_map(|line| {
+        let start = offset;
+        offset += line.len();
+        let content = line.trim_end_matches(['\r', '\n']);
+        let marker = content.trim_matches([' ', '\t']);
+        matches!(marker, START | END).then_some((marker, start..start + content.len()))
+    });
+    let newline = if previous.contains("\r\n") {
+        "\r\n"
     } else {
-        if family.is_none() && ligatures == 1 {
-            return Ok(previous.to_string());
+        "\n"
+    };
+    let mut result = previous.to_string();
+    match (markers.next(), markers.next(), markers.next()) {
+        (Some((START, start)), Some((END, end)), None) => {
+            result.replace_range(start.start..end.end, &block.replace('\n', newline));
         }
-        let newline = if previous.contains("\r\n") {
-            "\r\n"
-        } else {
-            "\n"
-        };
-        let mut result = previous.to_string();
-        if !result.is_empty() && !result.ends_with('\n') {
-            result.push_str(newline);
+        (None, None, None) => {
+            if family.is_some() || ligatures != 1 {
+                if !result.is_empty() && !result.ends_with('\n') {
+                    result.push_str(newline);
+                }
+                result.push_str(&block.replace('\n', newline));
+                result.push_str(newline);
+            }
         }
-        result.push_str(&block.replace('\n', newline));
-        result.push_str(newline);
-        Ok(result)
+        _ => {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "font managed block is incomplete or duplicated",
+            ));
+        }
     }
+    Ok(result)
 }
 
 fn resolve_path(path: &Path) -> io::Result<PathBuf> {
@@ -507,8 +501,7 @@ fn write_config_with_sequence(
         ".{name}.zsh-turbo-{}-{sequence}",
         std::process::id()
     ));
-    let mut file = OpenOptions::new()
-        .write(true)
+    let mut file = crate::state::private_options()
         .create_new(true)
         .open(&temp)?;
     let result = (|| {
@@ -522,8 +515,7 @@ fn write_config_with_sequence(
                 "{name}.zsh-turbo-backup-{}-{sequence}",
                 std::process::id()
             ));
-            let mut backup_file = OpenOptions::new()
-                .write(true)
+            let mut backup_file = crate::state::private_options()
                 .create_new(true)
                 .open(&backup)?;
             backup_file.write_all(expected.as_bytes())?;
@@ -628,8 +620,53 @@ mod tests {
     }
 
     #[test]
+    fn コメント中のマーカーを残して独立した行の管理ブロックだけを更新する() {
+        for newline in ["\n", "\r\n"] {
+            let notes = [
+                format!("# 開始の例: {START}"),
+                "theme = light".to_owned(),
+                format!("{END} は終了の例"),
+            ]
+            .join(newline);
+            let added = update_config(&notes, Some("Mono"), 2).unwrap();
+            assert!(added.starts_with(&format!("{notes}{newline}{START}{newline}")));
+            let edited =
+                update_config(added.trim_end_matches(['\r', '\n']), Some("Mono"), 3).unwrap();
+            assert!(edited.starts_with(&notes));
+            assert!(edited.ends_with(&format!("font-feature = -liga{newline}{END}")));
+            let indented = format!("before{newline}  {START}\t{newline}\t{END} {newline}after");
+            assert_eq!(
+                update_config(&indented, None, 1).unwrap(),
+                format!("before{newline}{START}{newline}{END}{newline}after")
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn 非公開の端末設定をバックアップしても他の利用者に読み取り権限を与えない() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir().unwrap();
+        let config = dir.path().join("config");
+        fs::write(&config, "theme = dark\n").unwrap();
+        fs::set_permissions(&config, fs::Permissions::from_mode(0o600)).unwrap();
+        write_config_with_sequence(&config, "theme = dark\n", "theme = light\n", 42).unwrap();
+        let backup = dir
+            .path()
+            .join(format!("config.zsh-turbo-backup-{}-42", std::process::id()));
+        assert_eq!(fs::read_to_string(&backup).unwrap(), "theme = dark\n");
+        assert_eq!(
+            fs::metadata(&backup).unwrap().permissions().mode() & 0o077,
+            0
+        );
+    }
+
+    #[test]
     fn malformed_markers_are_rejected() {
-        assert!(update_config(START, None, 1).is_err());
+        for previous in [START, END, &format!("{END}\n{START}")] {
+            assert!(update_config(previous, None, 1).is_err());
+        }
         assert!(update_config(&format!("{START}\n{END}\n{START}\n{END}"), None, 1).is_err());
         assert!(managed_block(Some("bad\nvalue"), 1).is_err());
     }

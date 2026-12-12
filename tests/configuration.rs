@@ -7,6 +7,42 @@ fn cli(config_home: &std::path::Path) -> Command {
 }
 
 #[test]
+fn bomとcrlfを含むpackage_jsonから親のパッケージとカレントのタスクを表示する() {
+    let tmp = tempfile::tempdir().unwrap();
+    let project = tmp.path().join("project");
+    let child = project.join("src");
+    let config = tmp.path().join("zsh-turbo");
+    std::fs::create_dir_all(&child).unwrap();
+    std::fs::create_dir(&config).unwrap();
+    std::fs::write(
+        config.join("config.toml"),
+        "[prompt]\nleft_segments=['package']\n",
+    )
+    .unwrap();
+    std::fs::write(project.join("package.json"),
+        "\u{feff}{\r\n\"name\":\"demo\",\"version\":\"1.2.3\",\"scripts\":{\"build\":\"true\"}\r\n}\r\n").unwrap();
+
+    let prompt = cli(tmp.path())
+        .arg("prompt")
+        .current_dir(&child)
+        .output()
+        .unwrap();
+    assert!(prompt.status.success());
+    assert!(
+        String::from_utf8(prompt.stdout)
+            .unwrap()
+            .contains("demo@1.2.3")
+    );
+    let tasks = cli(tmp.path())
+        .args(["complete", "--project-only", "--", "npm run "])
+        .current_dir(&project)
+        .output()
+        .unwrap();
+    assert!(tasks.status.success());
+    assert_eq!(String::from_utf8(tasks.stdout).unwrap(), "npm run build\n");
+}
+
+#[test]
 fn 左右一括描画は個別描画と空行や制御文字を含めて一致する() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path().join("zsh-turbo");
