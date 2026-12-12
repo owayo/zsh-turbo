@@ -11,7 +11,7 @@ Identical license documents are reproduced once, with references from each packa
 OR (and the legacy / notation) denotes alternative licenses; AND denotes combined terms.
 Reproducing alternative license texts does not turn OR into AND.
 
-Cargo.lock SHA-256: `235dc21fe07d8506fd2c8e289ecbf3c8d013fb9025a82942aa0fc9598a4021d6`
+Cargo.lock SHA-256: `076e627c9f9257f2951f3658454585a0ede9ebde9ae8c8854064f7a8e9323fbc`
 
 ## MPL source availability
 
@@ -50,10 +50,10 @@ https://github.com/retep998/winapi-rs/blob/0.3.9/LICENSE-MIT
 | cc 1.10.0 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/cc/cc-1.10.0.crate) | [LICENSE-APACHE](#document-7); [LICENSE-MIT](#document-14) |
 | cfg-if 1.0.5 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/cfg-if/cfg-if-1.0.5.crate) | [LICENSE-APACHE](#document-7); [LICENSE-MIT](#document-14) |
 | chrono 0.4.45 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/chrono/chrono-0.4.45.crate) | [LICENSE.txt](#document-15) |
-| clap 4.6.7 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/clap/clap-4.6.7.crate) | [LICENSE-APACHE](#document-16); [LICENSE-MIT](#document-6) |
-| clap_builder 4.6.7 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/clap_builder/clap_builder-4.6.7.crate) | [LICENSE-APACHE](#document-16); [LICENSE-MIT](#document-6) |
-| clap_complete 4.6.11 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/clap_complete/clap_complete-4.6.11.crate) | [LICENSE-APACHE](#document-16); [LICENSE-MIT](#document-6) |
-| clap_derive 4.6.7 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/clap_derive/clap_derive-4.6.7.crate) | [LICENSE-APACHE](#document-16); [LICENSE-MIT](#document-6) |
+| clap 4.6.10 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/clap/clap-4.6.10.crate) | [LICENSE-APACHE](#document-16); [LICENSE-MIT](#document-6) |
+| clap_builder 4.6.10 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/clap_builder/clap_builder-4.6.10.crate) | [LICENSE-APACHE](#document-16); [LICENSE-MIT](#document-6) |
+| clap_complete 4.6.12 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/clap_complete/clap_complete-4.6.12.crate) | [LICENSE-APACHE](#document-16); [LICENSE-MIT](#document-6) |
+| clap_derive 4.6.9 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/clap_derive/clap_derive-4.6.9.crate) | [LICENSE-APACHE](#document-16); [LICENSE-MIT](#document-6) |
 | clap_lex 1.1.1 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/clap_lex/clap_lex-1.1.1.crate) | [LICENSE-APACHE](#document-16); [LICENSE-MIT](#document-6) |
 | colorchoice 1.0.5 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/colorchoice/colorchoice-1.0.5.crate) | [LICENSE-APACHE](#document-5); [LICENSE-MIT](#document-6) |
 | compact_str 0.9.1 | MIT | [source](https://static.crates.io/crates/compact_str/compact_str-0.9.1.crate) | [LICENSE](#document-17) |
@@ -151,15 +151,15 @@ https://github.com/retep998/winapi-rs/blob/0.3.9/LICENSE-MIT
 | strum 0.28.0 | MIT | [source](https://static.crates.io/crates/strum/strum-0.28.0.crate) | [LICENSE](#document-87) |
 | strum_macros 0.28.0 | MIT | [source](https://static.crates.io/crates/strum_macros/strum_macros-0.28.0.crate) | [LICENSE](#document-87) |
 | syn 2.0.119 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/syn/syn-2.0.119.crate) | [LICENSE-APACHE](#document-1); [LICENSE-MIT](#document-2) |
-| syn 3.0.9 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/syn/syn-3.0.9.crate) | [LICENSE-APACHE](#document-1); [LICENSE-MIT](#document-2) |
+| syn 3.0.10 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/syn/syn-3.0.10.crate) | [LICENSE-APACHE](#document-1); [LICENSE-MIT](#document-2) |
 | thiserror 2.0.21 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/thiserror/thiserror-2.0.21.crate) | [LICENSE-APACHE](#document-1); [LICENSE-MIT](#document-2) |
 | thiserror-impl 2.0.21 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/thiserror-impl/thiserror-impl-2.0.21.crate) | [LICENSE-APACHE](#document-1); [LICENSE-MIT](#document-2) |
 | time 0.3.55 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/time/time-0.3.55.crate) | [LICENSE-Apache](#document-63); [LICENSE-MIT](#document-88) |
 | time-core 0.1.9 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/time-core/time-core-0.1.9.crate) | [LICENSE-Apache](#document-63); [LICENSE-MIT](#document-88) |
 | tinyvec 1.13.3 | Zlib OR Apache-2.0 OR MIT | [source](https://static.crates.io/crates/tinyvec/tinyvec-1.13.3.crate) | [LICENSE-APACHE.md](#document-84); [LICENSE-MIT.md](#document-89); [LICENSE-ZLIB.md](#document-90) |
-| toml 1.2.1+spec-1.1.0 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/toml/toml-1.2.1+spec-1.1.0.crate) | [LICENSE-APACHE](#document-16); [LICENSE-MIT](#document-6) |
+| toml 1.2.3+spec-1.1.0 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/toml/toml-1.2.3+spec-1.1.0.crate) | [LICENSE-APACHE](#document-16); [LICENSE-MIT](#document-6) |
 | toml_datetime 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/toml_datetime/toml_datetime-1.1.3+spec-1.1.0.crate) | [LICENSE-APACHE](#document-16); [LICENSE-MIT](#document-6) |
-| toml_parser 1.1.5+spec-1.1.0 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/toml_parser/toml_parser-1.1.5+spec-1.1.0.crate) | [LICENSE-APACHE](#document-16); [LICENSE-MIT](#document-6) |
+| toml_parser 1.1.7+spec-1.1.0 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/toml_parser/toml_parser-1.1.7+spec-1.1.0.crate) | [LICENSE-APACHE](#document-16); [LICENSE-MIT](#document-6) |
 | toml_writer 1.2.0+spec-1.1.0 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/toml_writer/toml_writer-1.2.0+spec-1.1.0.crate) | [LICENSE-APACHE](#document-16); [LICENSE-MIT](#document-6) |
 | typenum 1.20.1 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/typenum/typenum-1.20.1.crate) | [LICENSE](#document-91); [LICENSE-APACHE](#document-92); [LICENSE-MIT](#document-93) |
 | unicode-ident 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | [source](https://static.crates.io/crates/unicode-ident/unicode-ident-1.0.27.crate) | [LICENSE-APACHE](#document-1); [LICENSE-MIT](#document-2); [LICENSE-UNICODE](#document-94) |
