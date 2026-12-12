@@ -11,7 +11,7 @@ Identical license documents are reproduced once, with references from each packa
 OR (and the legacy / notation) denotes alternative licenses; AND denotes combined terms.
 Reproducing alternative license texts does not turn OR into AND.
 
-Cargo.lock SHA-256: `076e627c9f9257f2951f3658454585a0ede9ebde9ae8c8854064f7a8e9323fbc`
+Cargo.lock SHA-256: `5c2a6b72a63b823b415c71210238c82c63767156b604846714be2df3a7f95bc1`
 
 ## MPL source availability
 
