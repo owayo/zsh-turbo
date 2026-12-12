@@ -59,6 +59,17 @@ fn prompt(root: &Path, repo: &Path) -> String {
 }
 
 #[test]
+fn 追跡先のないブランチ名の途中と末尾の全角空白を保つ() {
+    let tmp = tempfile::tempdir().unwrap();
+    let repo = prepare(tmp.path());
+    for branch in ["feature/日本語　修正", "feature/末尾　"] {
+        git(&repo, &["checkout", "-qb", branch]);
+        let output = prompt(tmp.path(), &repo);
+        assert!(output.contains(branch), "{output:?}");
+    }
+}
+
+#[test]
 fn プロンプト表示でfsmonitorや属性のフィルターを実行しない() {
     for attributes in [".gitattributes", ".git/info/attributes"] {
         for kind in ["clean", "process"] {

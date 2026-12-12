@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 // 生成する補完スクリプトの形を変えたら上げ、既存のキャッシュを作り直させる。
-const VERSION: u32 = 6;
+const VERSION: u32 = 7;
 const FAILURE_BACKOFF: u64 = 300;
 const MAX_SOURCE_BYTES: u64 = 4 * 1024 * 1024;
 

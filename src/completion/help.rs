@@ -297,7 +297,7 @@ fn is_flag_name(flag: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c))
 }
 
-/// 値の名前を、`<FILE>`・`[=N]` のような括弧の中か、大文字だけの語 (`MODE`) から読む
+/// 値の名前を、`<FILE>`・`[=N]` のような括弧の中か、`MODE`・`FILE1` のような語から読む
 fn option_value(value_syntax: &str) -> Option<String> {
     value_syntax
         .find(['<', '['])
@@ -308,7 +308,11 @@ fn option_value(value_syntax: &str) -> Option<String> {
         .or_else(|| {
             value_syntax
                 .split([' ', '='])
-                .find(|s| !s.is_empty() && s.bytes().all(|c| c.is_ascii_uppercase() || c == b'_'))
+                .find(|s| {
+                    s.starts_with(|c: char| c.is_ascii_uppercase() || c == '_')
+                        && s.bytes()
+                            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_')
+                })
                 .map(str::to_string)
         })
 }
@@ -720,6 +724,19 @@ mod tests {
             Some("GLOB")
         );
         assert_eq!(option("-h, -h, --help", "").flags, ["-h", "--help"]);
+    }
+
+    #[test]
+    fn 数字を含む値名もオプションの引数として補完する() {
+        let help = parse(
+            "Options:\n  -o, --output FILE1  Output file\n  --hash=SHA256  Digest\n  -4  IPv4 only\n",
+        );
+        let script = render("demo", &BTreeMap::from([(Vec::new(), help)]));
+        assert!(script.contains("-o+[Output file]:FILE1:_files"), "{script}");
+        assert!(script.contains("--output=[Output file]:FILE1:_files"));
+        assert!(script.contains("--hash=[Digest]:SHA256:"));
+        assert!(script.contains("(-4)-4[IPv4 only]"));
+        assert_eq!(option_value("--count 123"), None);
     }
 
     #[test]

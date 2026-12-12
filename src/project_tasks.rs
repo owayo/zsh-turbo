@@ -311,10 +311,12 @@ fn make_targets(cwd: &Path) -> Vec<String> {
         let Some((heads, rest)) = line.split_once(':') else {
             continue;
         };
+        let rest = rest.trim_start();
         if heads.contains(['=', '$', '%'])
             || heads.starts_with('.')
-            || rest.trim_start().starts_with(":=")
-            || rest.trim_start().starts_with('=')
+            || rest.starts_with('=')
+            || rest.starts_with(":=")
+            || rest.starts_with("::=")
         {
             continue;
         }
@@ -735,6 +737,17 @@ mod tests {
         )
         .unwrap();
         assert_eq!(make_targets(tmp.path()), ["build", "help"]);
+    }
+
+    #[test]
+    fn makeのコロンを含む代入と二重コロン規則を区別する() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::write(
+            tmp.path().join("Makefile"),
+            "A := x\nB ::= y\nC :::= $(A)\nD:::=value\nall: build\nbuild:: input\n",
+        )
+        .unwrap();
+        assert_eq!(make_targets(tmp.path()), ["all", "build"]);
     }
 
     #[test]

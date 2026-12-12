@@ -32,8 +32,14 @@ fn unmetafy(mut bytes: Vec<u8>) -> Vec<u8> {
             let Some(&next) = bytes.get(read) else {
                 break;
             };
-            read += 1;
-            next ^ 0x20
+            // ASCII の後続バイトは NUL を表す空白だけ。壊れた行は UTF-8 検証で
+            // 除外し、次の改行や継続のバックスラッシュを消費しない。
+            if next.is_ascii() && next != b' ' {
+                0xff
+            } else {
+                read += 1;
+                next ^ 0x20
+            }
         } else {
             b
         };
@@ -886,6 +892,27 @@ mod tests {
     #[test]
     fn unmetafy_末尾の孤立メタは捨てる() {
         assert_eq!(unmetafy(vec![0x61, 0x83]), vec![0x61]);
+    }
+
+    #[test]
+    fn 壊れたメタペアで履歴の行を結合したり分割したりしない() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("hist");
+        for broken in [
+            &b"echo broken\x83\n"[..],
+            b"echo broken\x83*echo phantom\n",
+            b"echo broken\x83\\\necho continued\n",
+        ] {
+            let mut history = metafy("echo 前\n");
+            history.extend_from_slice(broken);
+            history.extend(metafy("echo 後\n"));
+            std::fs::write(&path, history).unwrap();
+            assert_eq!(
+                get_completions("echo", Some(&path), 10),
+                ["echo 後", "echo 前"],
+                "{broken:?}"
+            );
+        }
     }
 
     #[test]

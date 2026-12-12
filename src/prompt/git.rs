@@ -1,4 +1,4 @@
-use super::helpers::run_cmd;
+use super::helpers::{run_cmd, run_cmd_raw_stdout};
 use std::collections::BTreeSet;
 
 pub(super) const STATUS_ARGS: &[&str] = &[
@@ -33,7 +33,7 @@ pub(super) fn status() -> Option<String> {
         ],
     )?;
     let args = status_args(&keys)?;
-    run_cmd("git", &args.iter().map(String::as_str).collect::<Vec<_>>())
+    run_cmd_raw_stdout("git", &args.iter().map(String::as_str).collect::<Vec<_>>())
 }
 
 fn status_args(keys: &str) -> Option<Vec<String>> {
