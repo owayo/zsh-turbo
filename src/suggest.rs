@@ -280,8 +280,14 @@ pub fn get_completions_with_strategy(
     let Some(text) = history_file.and_then(read_history) else {
         return project;
     };
-    for candidate in ranked_candidates(query, &text, strategy, max) {
-        if !project.contains(&candidate) {
+    let history = ranked_candidates(query, &text, strategy, max);
+    if project.is_empty() {
+        return history;
+    }
+    // 履歴内の候補は一意なので、名前順に並んだ先頭のタスク候補とだけ照合する。
+    let task_count = project.len();
+    for candidate in history {
+        if project[..task_count].binary_search(&candidate).is_err() {
             project.push(candidate);
             if project.len() == max {
                 break;

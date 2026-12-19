@@ -13,3 +13,5 @@ mise exec -- python3 scripts/bench_history.py /tmp/zsh-turbo-before target/relea
 ```
 
 The script creates synthetic zsh histories in a temporary directory and isolates config, cache, and state from your shell. It measures CLI startup, decoding, and ranking together. Each case runs three warmups and 15 measured iterations per binary, alternating binaries. JSON output includes every sample, median, standard deviation, input size, and output hash. Different outputs stop the comparison. Covering 1,000 and 100,000 entries, the cases include prefix, substring, fuzzy, unsuccessful searches, and Japanese text. The larger fixtures exercise an explicit `--history-file`; directory history is capped at 1,000 entries. Compare builds with the same toolchain and dependency lockfile.
+
+`large-prefix` returns 20 candidates. `large-prefix-all` returns all 10,000 distinct candidates from the same 100,000 entries. Compare these cases to measure the cost of returning a long list.

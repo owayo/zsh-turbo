@@ -14,7 +14,12 @@ from pathlib import Path
 
 
 def main():
-    """CLI を交互に計測し、生データと出力のハッシュを JSON に書く。"""
+    """CLI を交互に計測し、生データと出力のハッシュを JSON に書く。
+
+    Raises:
+        RuntimeError: 同じ入力に対する CLI の出力が一致しない場合。
+
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binaries", nargs="+", type=Path)
     parser.add_argument("--runs", type=int, default=15)
@@ -29,15 +34,16 @@ def main():
         for name in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME"):
             env[name] = str(root / name)
         cases = [
-            ("small-prefix", 1000, "git ", "prefix", False),
-            ("large-prefix", 100000, "git ", "prefix", False),
-            ("large-prefix-miss", 100000, "missing ", "prefix", False),
-            ("large-substring", 100000, "status", "substring", False),
-            ("large-fuzzy", 100000, "gts", "fuzzy", False),
-            ("large-miss", 100000, "ZZZ", "fuzzy", False),
-            ("unicode-fuzzy", 100000, "猫犬", "fuzzy", True),
+            ("small-prefix", 1000, "git ", "prefix", False, 20),
+            ("large-prefix", 100000, "git ", "prefix", False, 20),
+            ("large-prefix-all", 100000, "git ", "prefix", False, 10000),
+            ("large-prefix-miss", 100000, "missing ", "prefix", False, 20),
+            ("large-substring", 100000, "status", "substring", False, 20),
+            ("large-fuzzy", 100000, "gts", "fuzzy", False, 20),
+            ("large-miss", 100000, "ZZZ", "fuzzy", False, 20),
+            ("unicode-fuzzy", 100000, "猫犬", "fuzzy", True, 20),
         ]
-        for name, count, query, strategy, japanese in cases:
+        for name, count, query, strategy, japanese, limit in cases:
             history = root / "history"
             # Meta ペアを含む、実際の zsh と同じ形式を使う。
             text = "".join(
@@ -66,7 +72,7 @@ def main():
                         "--strategy",
                         strategy,
                         "--max",
-                        "20",
+                        str(limit),
                         "--",
                         query,
                     ]
@@ -89,6 +95,7 @@ def main():
                         "bytes": len(encoded),
                         "query": query,
                         "strategy": strategy,
+                        "max_results": limit,
                         "samples_ms": timings,
                         "median_ms": statistics.median(timings),
                         "stdev_ms": statistics.stdev(timings),

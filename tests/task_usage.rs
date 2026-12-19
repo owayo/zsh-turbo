@@ -175,6 +175,25 @@ fn 入力中の表示行数を超えるタスクもすべて送り選んだ位�
 }
 
 #[test]
+fn 補完はタスクを先に並べ重複しない履歴で上限まで埋める() {
+    let tmp = setup(
+        "test:\nbuild:\n",
+        "make unused\nmake spare\nmake test\nmake build\nmake aa\nmake aa\nmake ab\nmake ab\nmake ab\n",
+    );
+    let output = cli(tmp.path())
+        .args(["complete", "--max", "5", "--history-file"])
+        .arg(tmp.path().join("history"))
+        .args(["--", "make "])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        "make build\nmake test\nmake ab\nmake aa\nmake spare\n"
+    );
+}
+
+#[test]
 fn 旧シェル連携のproject_listはタスクがあれば一覧をなければ履歴の候補を返す() {
     let tmp = setup("build:\ntest:\n", "git status\n");
     let root = tmp.path();

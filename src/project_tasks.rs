@@ -197,14 +197,18 @@ fn list_in(query: &str, cwd: &Path, max: usize, include_exact: bool) -> TaskList
         };
         (head, prefix)
     };
-    let names = task_names(command, cwd).unwrap_or_default();
-    let mut items = matching(&head, prefix, names, include_exact);
-    let total = items.len();
-    items.truncate(max);
+    let names = matching_names(command, cwd, prefix, include_exact);
     TaskList {
         input: format!("{head}{prefix}"),
-        items,
-        total,
+        total: names.len(),
+        items: names
+            .into_iter()
+            .take(max)
+            .map(|name| {
+                let command = format!("{head}{name}");
+                (name, command)
+            })
+            .collect(),
     }
 }
 
@@ -216,23 +220,13 @@ fn after_keyword<'a>(rest: &'a str, keyword: &str) -> Option<&'a str> {
     Some(after.trim_start_matches(is_blank))
 }
 
-fn matching(
-    head: &str,
-    prefix: &str,
-    names: Vec<String>,
-    include_exact: bool,
-) -> Vec<(String, String)> {
+fn matching_names(command: &str, cwd: &Path, prefix: &str, include_exact: bool) -> Vec<String> {
     if prefix.chars().any(is_blank) || prefix.starts_with('-') {
         return Vec::new();
     }
+    let mut names = task_names(command, cwd).unwrap_or_default();
+    names.retain(|name| name.starts_with(prefix) && (include_exact || name != prefix));
     names
-        .into_iter()
-        .filter(|name| name.starts_with(prefix) && (include_exact || name != prefix))
-        .map(|name| {
-            let command = format!("{head}{name}");
-            (name, command)
-        })
-        .collect()
 }
 
 fn safe_name(name: &str) -> bool {
