@@ -11,7 +11,7 @@ Identical license documents are reproduced once, with references from each packa
 OR (and the legacy / notation) denotes alternative licenses; AND denotes combined terms.
 Reproducing alternative license texts does not turn OR into AND.
 
-Cargo.lock SHA-256: `5c2a6b72a63b823b415c71210238c82c63767156b604846714be2df3a7f95bc1`
+Cargo.lock SHA-256: `cc767f881adf0b364838b128c5aa368c6dbe76148bafb020caf48619f8ae537e`
 
 ## MPL source availability
 
@@ -96,7 +96,7 @@ https://github.com/retep998/winapi-rs/blob/0.3.9/LICENSE-MIT
 | itertools 0.14.0 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/itertools/itertools-0.14.0.crate) | [LICENSE-APACHE](#document-7); [LICENSE-MIT](#document-33) |
 | itoa 1.0.18 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/itoa/itoa-1.0.18.crate) | [LICENSE-APACHE](#document-1); [LICENSE-MIT](#document-2) |
 | js-sys 0.3.106 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/js-sys/js-sys-0.3.106.crate) | [LICENSE-APACHE](#document-7); [LICENSE-MIT](#document-14) |
-| jsonc-parser 0.34.0 | MIT | [source](https://static.crates.io/crates/jsonc-parser/jsonc-parser-0.34.0.crate) | [LICENSE](#document-47) |
+| jsonc-parser 0.34.2 | MIT | [source](https://static.crates.io/crates/jsonc-parser/jsonc-parser-0.34.2.crate) | [LICENSE](#document-47) |
 | kasuari 0.4.13 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/kasuari/kasuari-0.4.13.crate) | [LICENSE-APACHE](#document-48); [LICENSE-MIT](#document-49) |
 | libc 0.2.191 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/libc/libc-0.2.191.crate) | [LICENSE-APACHE](#document-1); [LICENSE-MIT](#document-50) |
 | libredox 0.1.25 | MIT | [source](https://static.crates.io/crates/libredox/libredox-0.1.25.crate) | [LICENSE](#document-51) |
@@ -139,7 +139,7 @@ https://github.com/retep998/winapi-rs/blob/0.3.9/LICENSE-MIT
 | serde_json 1.0.154 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/serde_json/serde_json-1.0.154.crate) | [LICENSE-APACHE](#document-1); [LICENSE-MIT](#document-2) |
 | serde_spanned 1.1.3 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/serde_spanned/serde_spanned-1.1.3.crate) | [LICENSE-APACHE](#document-16); [LICENSE-MIT](#document-6) |
 | serde_yaml_ng 0.10.0 | MIT | [source](https://static.crates.io/crates/serde_yaml_ng/serde_yaml_ng-0.10.0.crate) | [LICENSE](#document-77) |
-| sha2 0.11.1 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/sha2/sha2-0.11.1.crate) | [LICENSE-APACHE](#document-10); [LICENSE-MIT](#document-78) |
+| sha2 0.11.3 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/sha2/sha2-0.11.3.crate) | [LICENSE-APACHE](#document-10); [LICENSE-MIT](#document-78) |
 | shlex 2.0.1 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/shlex/shlex-2.0.1.crate) | [LICENSE-APACHE](#document-79); [LICENSE-MIT](#document-80) |
 | signal-hook 0.3.18 | Apache-2.0/MIT | [source](https://static.crates.io/crates/signal-hook/signal-hook-0.3.18.crate) | [LICENSE-APACHE](#document-7); [LICENSE-MIT](#document-81) |
 | signal-hook-mio 0.2.5 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/signal-hook-mio/signal-hook-mio-0.2.5.crate) | [LICENSE-APACHE](#document-7); [LICENSE-MIT](#document-81) |
