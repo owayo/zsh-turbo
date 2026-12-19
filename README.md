@@ -197,7 +197,7 @@ Project tasks in the current directory take priority over history suggestions. T
 
 The list stays in name order, but the task you use most often becomes the ghost suggestion. For example, in a directory where you often run `make install`, typing `make` shows `make install` as ghost text instead of `build`, the first name, and Down selects `install`. While you type, that entry is shown in the same cyan as a selection made with Down (selecting it with Down adds `>` at the start of the row). When the terminal is too short to show it, the list scrolls until that entry is visible and shows `…` on the hidden side. How often you use a task is judged from a record of the tasks you run in each directory, together with how often that directory’s history calls them. The record is stored in `${XDG_STATE_HOME:-~/.local/state}/zsh-turbo/task-usage.json` and holds only directories, command names, task names, use counts, and last use times. Turn it off with **Suggest → Record Task Usage**; nothing is recorded while the config file cannot be read. See [task usage records](docs/configuration.md#task-usage-records) for what is recorded and how to delete it.
 
-Makefile targets with `make`:
+Makefile completion skips names beginning with a dot. For a rule such as `.stamp build check:`, it offers both `build` and `check`.
 
 ![Makefile targets listed below a make prompt](docs/images/make.png)
 

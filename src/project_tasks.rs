@@ -313,7 +313,6 @@ fn make_targets(cwd: &Path) -> Vec<String> {
         };
         let rest = rest.trim_start();
         if heads.contains(['=', '$', '%'])
-            || heads.starts_with('.')
             || rest.starts_with('=')
             || rest.starts_with(":=")
             || rest.starts_with("::=")
@@ -323,7 +322,7 @@ fn make_targets(cwd: &Path) -> Vec<String> {
         targets.extend(
             heads
                 .split_whitespace()
-                .filter(|name| safe_name(name))
+                .filter(|name| !name.starts_with('.') && safe_name(name))
                 .map(str::to_owned),
         );
     }
@@ -737,6 +736,17 @@ mod tests {
         )
         .unwrap();
         assert_eq!(make_targets(tmp.path()), ["build", "help"]);
+    }
+
+    #[test]
+    fn makeの複数ターゲット規則は通常の名前をどの位置からも拾う() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::write(
+            tmp.path().join("Makefile"),
+            ".internal check:\nbuild .stamp:\n.PHONY: check build\n",
+        )
+        .unwrap();
+        assert_eq!(make_targets(tmp.path()), ["build", "check"]);
     }
 
     #[test]
