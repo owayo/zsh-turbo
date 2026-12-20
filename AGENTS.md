@@ -153,3 +153,7 @@ make dist
 
 - 依存更新には `depup --install` を使う。
 - 変更がユーザー向け挙動に影響する場合は `README.md` と `README.ja.md` も合わせて更新する。
+
+## 開発文書
+
+ビルドとテストの手順を変えたら[開発ガイド](docs/development.ja.md)も更新する。重要な設計判断は理由と見送った案を添えて `docs/adr/` に連番で記録し、`docs/adr/README.md` に番号、題名、状態、本文へのリンクを追加する。

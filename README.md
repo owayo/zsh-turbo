@@ -32,7 +32,7 @@
 
 A single Rust binary that provides prompt rendering, input suggestions, syntax highlighting, and completion styling for zsh.
 
-![zsh-turbo prompt with command completions](docs/images/screenshot.png)
+<img src="docs/images/screenshot.png" width="760" alt="zsh-turbo prompt with command completions">
 
 ## Features
 
@@ -53,11 +53,11 @@ A single Rust binary that provides prompt rendering, input suggestions, syntax h
 - **`zsh-turbo doctor`**: Diagnose terminal, fonts, tools, and config
 - **Enhanced Completions**: Case-insensitive, grouped, cached, color-coded, and optional external completion directories
 
-- **Managed CLI Completions**: Git is registered by default; its subcommand list includes `clean` from `git help -a`, while Tab keeps the existing zsh completion. Register any CLI in the Completions tab using help, a native generator, or a completion file. Help parsing recognizes repeatable flags such as `--verbose...` and keeps them available after use. Select a registration and press Backspace (⌫) or `d` twice to remove it. Binary changes trigger background cache rebuilds; Tab uses the cache. Background commands require absolute PATH entries; completion files and watched files use absolute paths or `~/`. Failed rebuilds preserve the working cache and wait five minutes before retrying unchanged inputs. See [configuration](docs/configuration.md#cli-completion-registration).
+- **Managed CLI Completions**: Git is registered by default; its subcommand list includes `clean` from `git help -a`, while Tab keeps the existing zsh completion. Register any CLI in the Completions tab using help, a native generator, or a completion file. Help parsing recognizes repeatable flags such as `--verbose...` and keeps them available after use. Select a registration and press `Backspace` or `d` twice to remove it. Binary changes trigger background cache rebuilds; Tab uses the cache. Background commands require absolute PATH entries; completion files and watched files use absolute paths or `~/`. Failed rebuilds preserve the working cache and wait five minutes before retrying unchanged inputs. See [configuration](docs/configuration.md#cli-completion-registration).
 
 ## Requirements
 
-- **OS**: macOS, Linux
+- **OS**: macOS (Apple Silicon), Linux (x86_64, ARM64)
 - **Shell**: zsh 5.4+
 - **Git segment**: Git with `--no-lazy-fetch` support
 - **Rust**: 1.98+ (for building from source, edition 2024; the tested toolchain is pinned in `mise.toml`)
@@ -76,6 +76,8 @@ The default `unicode` font level and `ascii` do not need a Nerd Font. The `power
 For Ghostty and cmux, the wizard offers default, enabled (`+calt`, `+liga`), and disabled (`-calt`, `-liga`) ligatures. It previews the changes before writing. The wizard recognizes the opening and closing markers only on their own lines, so comments can mention them safely. Before replacing an existing configuration, it saves a backup readable only by the current user. A font must support these features for the flags to affect its appearance.
 
 Open a new terminal window after changing its font. If icons still appear as `?` or boxes, run `zsh-turbo doctor` to inspect sample glyphs.
+
+See the [development guide](docs/development.md) for build and test instructions.
 
 ## Installation
 
@@ -172,30 +174,30 @@ Set `truncation_length = 0` under `[prompt.dir]` to show every directory level. 
 | Key         | Action                  |
 | ----------- | ----------------------- |
 | Right Arrow | Accept one path segment or the next word |
-| Alt+F       | Accept one word (emacs keymap) |
-| Ctrl+Right  | Accept one word         |
+| `Alt` + `F`       | Accept one word (emacs keymap) |
+| `Ctrl` + `Right`  | Accept one word         |
 | Up Arrow    | History search (prefix) |
 | Down Arrow  | Select from a visible list (tasks, commands, files), starting at the entry matching the ghost suggestion (or the first) and filtering it as you type; otherwise search history (prefix) |
-| Ctrl+R      | Ranked history menu (fuzzy search) |
+| `Ctrl` + `R`      | Ranked history menu (fuzzy search) |
 | Tab         | Accept full suggestion; run standard completion when none is shown |
 
 Starting with an empty input, Up browses all history and Down moves back toward newer entries and the empty input. With text entered, Up/Down retain the initial prefix while browsing matching entries. Editing the input starts a new search; asynchronous suggestions and highlighting do not reset it.
 
 Suggestions are displayed and accepted only while the cursor is at the end of the buffer. Moving the cursor into existing text clears the ghost text; returning to the end restores the still-valid suggestion.
 
-For example, if `ls -l` suggests `/path/to/hoge/fuga`, each Right Arrow press accepts `/path/`, then `/path/to/`, then `/path/to/hoge/`. If you have already typed `/path`, one press accepts `/to/` and leaves `/path/to/` in the input. Tab accepts the whole suggestion. You can assign the actions for Tab, Right Arrow, Alt+F, and Ctrl+Right separately in **Suggest** under `zsh-turbo configure`. Restart the shell after changing them.
+For example, if `ls -l` suggests `/path/to/hoge/fuga`, each Right Arrow press accepts `/path/`, then `/path/to/`, then `/path/to/hoge/`. If you have already typed `/path`, one press accepts `/to/` and leaves `/path/to/` in the input. Tab accepts the whole suggestion. You can assign the actions for Tab, Right Arrow, `Alt` + `F`, and `Ctrl` + `Right` separately in **Suggest** under `zsh-turbo configure`. Restart the shell after changing them.
 
-Equally strong matches are ranked by frequency, then recency. `Ctrl+R` searches history using the current input, or the entire history when the input is empty. Choose with Up/Down or Tab, press Enter to insert, then Enter again to execute. Esc / Ctrl+C restores the original input and cursor. Set the menu limit in **Suggest → Max Suggestions**; the default is 10.
+Equally strong matches are ranked by frequency, then recency. `Ctrl` + `R` searches history using the current input, or the entire history when the input is empty. Choose with Up/Down or Tab, press Enter to insert, then Enter again to execute. Esc / `Ctrl` + `C` restores the original input and cursor. Set the menu limit in **Suggest → Max Suggestions**; the default is 10.
 
 History suggestions prefer a prefix match over substring and fuzzy matches across the entire history file. Substring positions and fuzzy lengths are compared in characters, including Japanese text. Incomplete final entries, fragments of multiline commands, and entries with invalid UTF-8 are excluded. History decoding reuses the read buffer. Only the top candidates are selected, avoiding a full sort of all matches.
 
-Ghost suggestions and Ctrl+R use history recorded in the directory where each command ran. Commands from other directories and older shared history without directory metadata are excluded. Regular Up/Down navigation still uses shared shell history. Suggestions accumulate as you run commands in each directory after enabling this feature. Records live in `${XDG_STATE_HOME:-~/.local/state}/zsh-turbo/directory-history/`; set `[suggest].record_directory_history = false` to stop new records. See [stored content and deletion](docs/configuration.md#directory-history).
+Ghost suggestions and `Ctrl` + `R` use history recorded in the directory where each command ran. Commands from other directories and older shared history without directory metadata are excluded. Regular Up/Down navigation still uses shared shell history. Suggestions accumulate as you run commands in each directory after enabling this feature. Records live in `${XDG_STATE_HOME:-~/.local/state}/zsh-turbo/directory-history/`; set `[suggest].record_directory_history = false` to stop new records. See [stored content and deletion](docs/configuration.md#directory-history).
 
 Shell recording respects disabled history saving and `HISTORY_IGNORE`. When a `zshaddhistory` hook is present, recording stops by default because its exclusions cannot be identified from `preexec`. See [recording exclusions](docs/configuration.md#directory-history) before opting in. History files also preserve escaped trailing spaces and exclude all multiline continuations.
 
 To search a specific history file from the CLI, pass `--history-file PATH` to `suggest` or `complete`. History paths retain the original filesystem bytes, including paths with non-UTF-8 names on Unix filesystems that support them.
 
-Project tasks in the current directory take priority over history suggestions. Typing `make` shows targets from the Makefile below the input, and `just` and `task` show their recipes and tasks the same way. Commands that run scripts through a subcommand show them after it: `npm run`, `pnpm run`, `bun run`, `yarn run`, `uv run`, `deno task`, and `mise run`. Typing only the name of a registered CLI, such as `brew`, or a supported task runner, such as `uv` or `npm`, lists its subcommands instead (options after `-`). Disabled registrations are excluded. Registered files and generators provide Tab completion; the automatic list reads the CLI help. Candidates and available descriptions are cached from `--help` (`git help -a` for Git). Help that lists usage examples instead of commands is also supported; for example, `brew` and `brew i` show commands such as `install`. Only executables found through absolute PATH entries are queried. Further input filters the list by prefix. Press Down while the list is visible to select the ghost suggestion's task, then use Up/Down (or Shift+Tab to move up) to move through the tasks. The list stays in one column, with the selected task highlighted in cyan. Typing while a task is selected adds the characters to the input and filters the list in place; pasting and Backspace work the same way. For example, with `install` selected after `make`, typing `i` changes the input to `make i` and leaves only the targets starting with `i`. While you are selecting, the list also keeps a task whose name matches what you typed exactly, so with `fmt` and `fmt-check` defined, typing `fmt` and pressing Enter inserts `make fmt`, not `make fmt-check`. Tab or Enter inserts the selected command without running it; before you enter the list, Enter runs the line as typed, such as `make`. The selection ends when nothing matches what you typed. Esc cancels only the selection, and Ctrl+C also closes the list until you edit the input. In each case, the characters you typed stay in the input. Task files are parsed without running the tools. Tab accepts the ghost suggestion before entering the list; **Suggest → Tab: Default** uses normal zsh completion. See [supported commands and task files](docs/configuration.md#project-task-completion).
+Project tasks in the current directory take priority over history suggestions. Typing `make` shows targets from the Makefile below the input, and `just` and `task` show their recipes and tasks the same way. Commands that run scripts through a subcommand show them after it: `npm run`, `pnpm run`, `bun run`, `yarn run`, `uv run`, `deno task`, and `mise run`. Typing only the name of a registered CLI, such as `brew`, or a supported task runner, such as `uv` or `npm`, lists its subcommands instead (options after `-`). Disabled registrations are excluded. Registered files and generators provide Tab completion; the automatic list reads the CLI help. Candidates and available descriptions are cached from `--help` (`git help -a` for Git). Help that lists usage examples instead of commands is also supported; for example, `brew` and `brew i` show commands such as `install`. Only executables found through absolute PATH entries are queried. Further input filters the list by prefix. Press Down while the list is visible to select the ghost suggestion's task, then use Up/Down (or `Shift` + `Tab` to move up) to move through the tasks. The list stays in one column, with the selected task highlighted in cyan. Typing while a task is selected adds the characters to the input and filters the list in place; pasting and Backspace work the same way. For example, with `install` selected after `make`, typing `i` changes the input to `make i` and leaves only the targets starting with `i`. While you are selecting, the list also keeps a task whose name matches what you typed exactly, so with `fmt` and `fmt-check` defined, typing `fmt` and pressing Enter inserts `make fmt`, not `make fmt-check`. Tab or Enter inserts the selected command without running it; before you enter the list, Enter runs the line as typed, such as `make`. The selection ends when nothing matches what you typed. Esc cancels only the selection, and `Ctrl` + `C` also closes the list until you edit the input. In each case, the characters you typed stay in the input. Task files are parsed without running the tools. Tab accepts the ghost suggestion before entering the list; **Suggest → Tab: Default** uses normal zsh completion. See [supported commands and task files](docs/configuration.md#project-task-completion).
 
 The list stays in name order, but the task you use most often becomes the ghost suggestion. For example, in a directory where you often run `make install`, typing `make` shows `make install` as ghost text instead of `build`, the first name, and Down selects `install`. While you type, that entry is shown in the same cyan as a selection made with Down (selecting it with Down adds `>` at the start of the row). When the terminal is too short to show it, the list scrolls until that entry is visible and shows `…` on the hidden side. How often you use a task is judged from a record of the tasks you run in each directory, together with how often that directory’s history calls them. The record is stored in `${XDG_STATE_HOME:-~/.local/state}/zsh-turbo/task-usage.json` and holds only directories, command names, task names, use counts, and last use times. Turn it off with **Suggest → Record Task Usage**; nothing is recorded while the config file cannot be read. See [task usage records](docs/configuration.md#task-usage-records) for what is recorded and how to delete it.
 
@@ -254,37 +256,6 @@ The Git prompt disables fsmonitor, external content filters, and on-demand fetch
 Run `zsh-turbo configure` to edit every setting below, or edit the config file directly. The TUI loads your existing configuration; press `S` to save it to the same file.
 
 See the [configuration reference](docs/configuration.md) for all settings, TUI controls, colors, and segments.
-
-## Development
-
-<!-- standard:dev:start -->
-Requires [mise](https://mise.jdx.dev/). Tool versions are pinned in `mise.toml`.
-
-```bash
-make setup   # Install the toolchain (mise) and dependencies
-make ci      # Run the same checks as CI (no changes)
-```
-
-| Command | Description |
-|---|---|
-| `make setup` | Install the toolchain (mise) and dependencies |
-| `make build` | Build a debug binary |
-| `make release` | Build a release binary |
-| `make run` | Run the debug binary (arguments via ARGS="...") |
-| `make test` | Run the tests |
-| `make lint` | Run clippy with warnings as errors |
-| `make fmt` | Format the code (rewrites files) |
-| `make fmt-check` | Check the formatting (no changes) |
-| `make check` | Run fmt-check and lint (no changes) |
-| `make ci` | Run the same checks as CI (no changes) |
-| `make install` | Install the release binary to INSTALL_PATH (default /usr/local/bin) |
-| `make uninstall` | Remove the binary from INSTALL_PATH |
-| `make clean` | Remove build artifacts |
-
-Run `make` to list every target. Releases are published from GitHub Actions (**Actions → Release → Run workflow**).
-<!-- standard:dev:end -->
-
-See the [development guide](docs/development.md) for distribution archives and license generation and verification.
 
 ## License
 
