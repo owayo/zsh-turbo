@@ -88,7 +88,7 @@ brew install owayo/zsh-turbo/zsh-turbo
 
 ### Cargo
 
-Rust 1.98 以上が必要です。
+Rust 1.100 以上が必要です。
 
 ```bash
 cargo install --git https://github.com/owayo/zsh-turbo --locked
@@ -96,14 +96,15 @@ cargo install --git https://github.com/owayo/zsh-turbo --locked
 
 ### GitHub Releases から
 
-[Releases](https://github.com/owayo/zsh-turbo/releases/latest) から自分の環境のアーカイブを取得して展開し、`zsh-turbo` を `PATH` の通った場所に置きます。各リリースには、取得したファイルを確かめるための `SHA256SUMS` も添付しています。
+[Releases](https://github.com/owayo/zsh-turbo/releases/latest) から自分の環境のアーカイブを取得して展開し、`zsh-turbo` を `PATH` の通った場所に置きます。各リリースには、取得したファイルを確かめるための `SHA256SUMS-<版>.txt` も添付しています。
 
 | プラットフォーム | ファイル |
 |---|---|
-| Linux (x86_64) | `zsh-turbo-x86_64-unknown-linux-gnu.tar.gz` |
-| Linux (ARM64) | `zsh-turbo-aarch64-unknown-linux-gnu.tar.gz` |
-| macOS (Intel) | `zsh-turbo-x86_64-apple-darwin.tar.gz` |
-| macOS (Apple Silicon) | `zsh-turbo-aarch64-apple-darwin.tar.gz` |
+| Linux (x86_64, GNU) | `zsh-turbo-<版>-x86_64-unknown-linux-gnu.tar.gz` |
+| Linux (x86_64, musl) | `zsh-turbo-<版>-x86_64-unknown-linux-musl.tar.gz` |
+| Linux (ARM64, GNU) | `zsh-turbo-<版>-aarch64-unknown-linux-gnu.tar.gz` |
+| Linux (ARM64, musl) | `zsh-turbo-<版>-aarch64-unknown-linux-musl.tar.gz` |
+| macOS (Apple Silicon) | `zsh-turbo-<版>-aarch64-apple-darwin.tar.gz` |
 
 macOS でブラウザから取得した場合は、実行の前に隔離属性を外します: `xattr -d com.apple.quarantine zsh-turbo`。
 
@@ -181,6 +182,7 @@ eval "$(zsh-turbo init)"
 空欄から上矢印を押すと全履歴をさかのぼり、下矢印で新しい履歴から元の空欄まで戻れます。入力済みの場合は、検索開始時の先頭文字列を維持して上下にたどります。入力を編集すると新しい検索を始めます。非同期の候補表示や色付けでは検索条件は変わりません。
 
 サジェストはカーソルがバッファ末尾にある間だけ表示・受理されます。カーソルを既存文字列内へ移動すると ghost 表示を消し、末尾へ戻ると有効な候補を再表示します。
+
 たとえば `ls -l` に `/path/to/hoge/fuga` が表示されたとき、右矢印を押すたびに `/path/`、`/path/to/`、`/path/to/hoge/` の順に採用できます。すでに `/path` を入力していた場合は、1回で `/to/` を採用し、入力は `/path/to/` になります。Tab は候補全体を採用します。これらのキーと Alt+F・Ctrl+右矢印の動作は `zsh-turbo configure` の「入力候補」で個別に変更できます。変更後はシェルを再起動してください。
 
 一致度が同程度の候補は使用頻度、新しさの順に並べます。`Ctrl+R` は入力中の文字列から履歴候補を検索し、空欄なら全履歴を対象にします。上下キー・Tab で選び、Enter で入力欄に戻し、もう一度 Enter で実行します。Esc / Ctrl+C で取り消すと元の入力とカーソル位置に戻ります。候補数は「入力候補 → 候補の最大数」で指定でき、既定は10件です。

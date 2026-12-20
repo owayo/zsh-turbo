@@ -88,7 +88,7 @@ brew install owayo/zsh-turbo/zsh-turbo
 
 ### Cargo
 
-Requires Rust 1.98 or later.
+Requires Rust 1.100 or later.
 
 ```bash
 cargo install --git https://github.com/owayo/zsh-turbo --locked
@@ -96,14 +96,15 @@ cargo install --git https://github.com/owayo/zsh-turbo --locked
 
 ### From GitHub Releases
 
-Download the archive for your platform from [Releases](https://github.com/owayo/zsh-turbo/releases/latest), extract it, and put `zsh-turbo` on your `PATH`. Each release also includes `SHA256SUMS` for checking the downloads.
+Download the archive for your platform from [Releases](https://github.com/owayo/zsh-turbo/releases/latest), extract it, and put `zsh-turbo` on your `PATH`. Each release also includes `SHA256SUMS-<version>.txt` for checking the downloads.
 
 | Platform | Archive |
 |---|---|
-| Linux (x86_64) | `zsh-turbo-x86_64-unknown-linux-gnu.tar.gz` |
-| Linux (ARM64) | `zsh-turbo-aarch64-unknown-linux-gnu.tar.gz` |
-| macOS (Intel) | `zsh-turbo-x86_64-apple-darwin.tar.gz` |
-| macOS (Apple Silicon) | `zsh-turbo-aarch64-apple-darwin.tar.gz` |
+| Linux (x86_64, GNU) | `zsh-turbo-<version>-x86_64-unknown-linux-gnu.tar.gz` |
+| Linux (x86_64, musl) | `zsh-turbo-<version>-x86_64-unknown-linux-musl.tar.gz` |
+| Linux (ARM64, GNU) | `zsh-turbo-<version>-aarch64-unknown-linux-gnu.tar.gz` |
+| Linux (ARM64, musl) | `zsh-turbo-<version>-aarch64-unknown-linux-musl.tar.gz` |
+| macOS (Apple Silicon) | `zsh-turbo-<version>-aarch64-apple-darwin.tar.gz` |
 
 On macOS, if you downloaded the archive with a browser, remove the quarantine attribute before running it: `xattr -d com.apple.quarantine zsh-turbo`.
 
@@ -181,6 +182,7 @@ Set `truncation_length = 0` under `[prompt.dir]` to show every directory level. 
 Starting with an empty input, Up browses all history and Down moves back toward newer entries and the empty input. With text entered, Up/Down retain the initial prefix while browsing matching entries. Editing the input starts a new search; asynchronous suggestions and highlighting do not reset it.
 
 Suggestions are displayed and accepted only while the cursor is at the end of the buffer. Moving the cursor into existing text clears the ghost text; returning to the end restores the still-valid suggestion.
+
 For example, if `ls -l` suggests `/path/to/hoge/fuga`, each Right Arrow press accepts `/path/`, then `/path/to/`, then `/path/to/hoge/`. If you have already typed `/path`, one press accepts `/to/` and leaves `/path/to/` in the input. Tab accepts the whole suggestion. You can assign the actions for Tab, Right Arrow, Alt+F, and Ctrl+Right separately in **Suggest** under `zsh-turbo configure`. Restart the shell after changing them.
 
 Equally strong matches are ranked by frequency, then recency. `Ctrl+R` searches history using the current input, or the entire history when the input is empty. Choose with Up/Down or Tab, press Enter to insert, then Enter again to execute. Esc / Ctrl+C restores the original input and cursor. Set the menu limit in **Suggest → Max Suggestions**; the default is 10.

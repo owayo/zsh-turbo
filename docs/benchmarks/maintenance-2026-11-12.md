@@ -12,7 +12,7 @@ Darwin arm64、Rust 1.99.1、release（opt-level=3、LTO、codegen-units=1）で
 
 一時ディレクトリに設定・キャッシュ・状態を分離し、未インストールの `example` コマンドをファイル方式で登録した。入力は `#compdef example` と `_arguments '--flag[Test]'` を持つ小さい有効なファイルと、先頭に `#compdef example` を置いて16 MiBに伸ばした疎なファイルである。
 
-```sh
+```bash
 /usr/bin/time -l "$binary" completion-refresh --force
 ```
 

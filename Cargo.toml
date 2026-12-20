@@ -2,7 +2,7 @@
 name = "zsh-turbo"
 version = "26.12.100"
 edition = "2024"
-rust-version = "1.98"
+rust-version = "1.100"
 repository = "https://github.com/owayo/zsh-turbo"
 license = "MIT"
 description = "High-performance zsh enhancement tool: prompt, autosuggestions, syntax highlighting, and completions in a single Rust binary"
