@@ -11,7 +11,7 @@ Identical license documents are reproduced once, with references from each packa
 OR (and the legacy / notation) denotes alternative licenses; AND denotes combined terms.
 Reproducing alternative license texts does not turn OR into AND.
 
-Cargo.lock SHA-256: `cc767f881adf0b364838b128c5aa368c6dbe76148bafb020caf48619f8ae537e`
+Cargo.lock SHA-256: `d5ae6cefc073562e115fcdbd00ace5c86b5384e8bc47ddac4cb0ef451e50ad7b`
 
 ## MPL source availability
 
@@ -106,7 +106,7 @@ https://github.com/retep998/winapi-rs/blob/0.3.9/LICENSE-MIT
 | lock_api 0.4.14 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/lock_api/lock_api-0.4.14.crate) | [LICENSE-APACHE](#document-7); [LICENSE-MIT](#document-57) |
 | log 0.4.34 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/log/log-0.4.34.crate) | [LICENSE-APACHE](#document-7); [LICENSE-MIT](#document-9) |
 | lru 0.18.5 | MIT | [source](https://static.crates.io/crates/lru/lru-0.18.5.crate) | [LICENSE](#document-58) |
-| memchr 2.8.3 | Unlicense OR MIT | [source](https://static.crates.io/crates/memchr/memchr-2.8.3.crate) | [COPYING](#document-59); [LICENSE-MIT](#document-60); [UNLICENSE](#document-61) |
+| memchr 2.8.4 | Unlicense OR MIT | [source](https://static.crates.io/crates/memchr/memchr-2.8.4.crate) | [COPYING](#document-59); [LICENSE-MIT](#document-60); [UNLICENSE](#document-61) |
 | mio 1.2.4 | MIT | [source](https://static.crates.io/crates/mio/mio-1.2.4.crate) | [LICENSE](#document-62) |
 | num-conv 0.2.2 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/num-conv/num-conv-0.2.2.crate) | [LICENSE-Apache](#document-63); [LICENSE-MIT](#document-64) |
 | num-traits 0.2.19 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/num-traits/num-traits-0.2.19.crate) | [LICENSE-APACHE](#document-7); [LICENSE-MIT](#document-9) |
@@ -136,7 +136,7 @@ https://github.com/retep998/winapi-rs/blob/0.3.9/LICENSE-MIT
 | serde 1.0.229 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/serde/serde-1.0.229.crate) | [LICENSE-APACHE](#document-1); [LICENSE-MIT](#document-2) |
 | serde_core 1.0.229 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/serde_core/serde_core-1.0.229.crate) | [LICENSE-APACHE](#document-1); [LICENSE-MIT](#document-2) |
 | serde_derive 1.0.229 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/serde_derive/serde_derive-1.0.229.crate) | [LICENSE-APACHE](#document-1); [LICENSE-MIT](#document-2) |
-| serde_json 1.0.154 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/serde_json/serde_json-1.0.154.crate) | [LICENSE-APACHE](#document-1); [LICENSE-MIT](#document-2) |
+| serde_json 1.0.157 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/serde_json/serde_json-1.0.157.crate) | [LICENSE-APACHE](#document-1); [LICENSE-MIT](#document-2) |
 | serde_spanned 1.1.3 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/serde_spanned/serde_spanned-1.1.3.crate) | [LICENSE-APACHE](#document-16); [LICENSE-MIT](#document-6) |
 | serde_yaml_ng 0.10.0 | MIT | [source](https://static.crates.io/crates/serde_yaml_ng/serde_yaml_ng-0.10.0.crate) | [LICENSE](#document-77) |
 | sha2 0.11.3 | MIT OR Apache-2.0 | [source](https://static.crates.io/crates/sha2/sha2-0.11.3.crate) | [LICENSE-APACHE](#document-10); [LICENSE-MIT](#document-78) |
