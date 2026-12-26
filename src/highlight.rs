@@ -27,71 +27,28 @@ pub struct ShellNames<'a> {
 static RESERVED_SET: LazyLock<HashSet<&'static str>> =
     LazyLock::new(|| RESERVED_WORDS.iter().copied().collect());
 
-/// 次の語をコマンド名として分類するかを決める走査状態。
-/// フラグを個別に書き換えず、トークンの種類ごとの遷移メソッドだけで更新する
-/// (区切りやリダイレクトの後で一部のフラグを落とし忘れると、後続の語を誤分類する)。
-#[derive(Debug, Clone, Copy)]
-struct CommandPosition {
-    is_command_position: bool,
-    after_pipe_or_semi: bool,
-    // 直前の語が sudo/env 等のプレフィックスコマンドだったか。
-    // プレフィックス直後のオプション (`sudo -u` 等) の扱いにのみ使う。
-    after_prefix_command: bool,
+/// 次の語の役割。リダイレクト先は `-` で始まってもオプションではない。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CommandPosition {
+    Command,
+    AfterPrefix,
+    RedirectTarget,
+    Argument,
 }
 
 impl CommandPosition {
-    fn initial() -> Self {
-        Self {
-            is_command_position: true,
-            after_pipe_or_semi: false,
-            after_prefix_command: false,
+    fn expects_command(self) -> bool {
+        matches!(self, Self::Command | Self::AfterPrefix)
+    }
+
+    fn after_word(logical: &str, quoted: bool) -> Self {
+        if is_prefix_command(logical) {
+            Self::AfterPrefix
+        } else if !quoted && keeps_command_position(logical) {
+            Self::Command
+        } else {
+            Self::Argument
         }
-    }
-
-    fn expects_command(&self) -> bool {
-        self.is_command_position || self.after_pipe_or_semi
-    }
-
-    fn after_prefix(&self) -> bool {
-        self.after_prefix_command
-    }
-
-    /// 改行・`;`・`|`・`&` 等の区切りの後は、新しいコマンドが始まる。
-    fn separator(&mut self) {
-        *self = Self {
-            is_command_position: true,
-            after_pipe_or_semi: true,
-            after_prefix_command: false,
-        };
-    }
-
-    /// 変数展開や全体がクォートの語など、コマンド名として消費された語の後。
-    fn consume_command_name(&mut self) {
-        *self = Self {
-            is_command_position: false,
-            after_pipe_or_semi: false,
-            after_prefix_command: false,
-        };
-    }
-
-    /// リダイレクトの後の語はリダイレクト先で、新しいコマンドではない。
-    fn redirect(&mut self) {
-        self.consume_command_name();
-    }
-
-    /// 代入語の後もコマンド位置が続く。プレフィックス直後の状態は保持する
-    /// (`env FOO=bar -u value` の `-u` をオプションとして扱う)。
-    fn assignment(&mut self) {
-        self.is_command_position = true;
-        self.after_pipe_or_semi = false;
-    }
-
-    /// コマンド名を分類した後。プレフィックスコマンドや後続がコマンドの予約語なら
-    /// 次の語もコマンド位置として扱う。
-    fn command_word(&mut self, logical: &str, quoted: bool) {
-        self.is_command_position = keeps_command_position(logical, quoted);
-        self.after_prefix_command = is_prefix_command(logical);
-        self.after_pipe_or_semi = false;
     }
 }
 
@@ -123,7 +80,7 @@ impl<'a> Highlighter<'a> {
             pos: 0,
             spans: Vec::new(),
             classifier,
-            position: CommandPosition::initial(),
+            position: CommandPosition::Command,
             subshell_depth: 0,
             in_condition: false,
         }
@@ -174,7 +131,7 @@ impl<'a> Highlighter<'a> {
             // 改行はシェル構文上のコマンド区切りとして扱う。
             '\n' => {
                 self.pos += 1;
-                self.position.separator();
+                self.position = CommandPosition::Command;
             }
             c if is_blank(c) => self.pos += 1,
             _ => return false,
@@ -189,8 +146,7 @@ impl<'a> Highlighter<'a> {
         };
         self.push_span(self.pos, end, "fg=cyan");
         self.pos = end;
-        // 変数展開がコマンド名として消費されるため、区切り直後フラグも落とす。
-        self.position.consume_command_name();
+        self.position = CommandPosition::Argument;
         true
     }
 
@@ -201,10 +157,7 @@ impl<'a> Highlighter<'a> {
         };
         self.push_span(self.pos, end, "fg=magenta");
         self.pos = end;
-        // `;`/`|` 直後にリダイレクトが来た場合、次の単語はリダイレクト先
-        // (ファイル名等) であって新コマンドではないため、区切り直後の状態も
-        // 落とす (例: `; > file nextcmd` の file をコマンドと誤認しない)。
-        self.position.redirect();
+        self.position = CommandPosition::RedirectTarget;
         true
     }
 
@@ -222,7 +175,7 @@ impl<'a> Highlighter<'a> {
         self.push_span(start, self.pos, "fg=magenta");
         // `[[ … ]]` の中の `&&`/`||` は条件の論理演算子で、次の語はコマンドではない
         if !(self.in_condition && ch != ';') {
-            self.position.separator();
+            self.position = CommandPosition::Command;
         }
         true
     }
@@ -237,14 +190,14 @@ impl<'a> Highlighter<'a> {
                     self.push_span(self.pos, self.pos + 1, "fg=yellow,bold");
                     self.pos += 1;
                     self.subshell_depth += 1;
-                    self.position.separator();
+                    self.position = CommandPosition::Command;
                 }
             }
             ')' if self.subshell_depth > 0 => {
                 self.push_span(self.pos, self.pos + 1, "fg=yellow,bold");
                 self.pos += 1;
                 self.subshell_depth -= 1;
-                self.position.consume_command_name();
+                self.position = CommandPosition::Argument;
             }
             _ => return false,
         }
@@ -263,7 +216,7 @@ impl<'a> Highlighter<'a> {
             None => self.chars.len(),
         };
         self.pos = end;
-        self.position.consume_command_name();
+        self.position = CommandPosition::Argument;
     }
 
     /// 通常の単語トークンを読み、分類してスパンを付ける。
@@ -284,6 +237,7 @@ impl<'a> Highlighter<'a> {
             self.classify_command_word(&word);
         } else {
             self.classify_argument(&word);
+            self.position = CommandPosition::Argument;
         }
     }
 
@@ -305,7 +259,7 @@ impl<'a> Highlighter<'a> {
         }
         self.push_span(next, next + 2, "fg=yellow,bold");
         self.pos = next + 2;
-        self.position.separator();
+        self.position = CommandPosition::Command;
         true
     }
 
@@ -316,7 +270,7 @@ impl<'a> Highlighter<'a> {
         }
         self.push_span(word.start, word.end, "fg=yellow,bold");
         self.in_condition = false;
-        self.position.consume_command_name();
+        self.position = CommandPosition::Argument;
         true
     }
 
@@ -326,7 +280,7 @@ impl<'a> Highlighter<'a> {
         // 分からないため分類せず、コマンド名として消費する
         if word.is_history_expansion(&self.chars) {
             self.push_quote_segs(&word.quote_segs);
-            self.position.consume_command_name();
+            self.position = CommandPosition::Argument;
             return;
         }
 
@@ -334,24 +288,24 @@ impl<'a> Highlighter<'a> {
             // 全体がクォートの語 (`; 'ls' -la` 等) はコマンド名として消費される。
             // 中身は分類せず文字列色のみ付け、後続をコマンド誤分類しない。
             self.push_quote_segs(&word.quote_segs);
-            self.position.consume_command_name();
+            self.position = CommandPosition::Argument;
             return;
         }
 
         if !word.has_quoted_name(&self.chars) && is_assignment_word(&word.logical) {
             self.push_span(word.start, word.end, "fg=cyan");
             self.push_quote_segs(&word.quote_segs);
-            self.position.assignment();
+            // 代入語の後もコマンド位置を維持する (env FOO=bar -u value など)。
             return;
         }
 
-        if self.position.after_prefix() && word.logical.starts_with('-') {
+        if self.position == CommandPosition::AfterPrefix && word.logical.starts_with('-') {
             // プレフィックスコマンド直後のオプション (`sudo -u` 等) は
             // 未知コマンド (赤) ではなくオプションとして扱う。値付きオプションを
             // 区別できないため、以降はコマンド位置を消費する (誤検出ゼロ優先)。
             self.push_span(word.start, word.end, "fg=cyan");
             self.push_quote_segs(&word.quote_segs);
-            self.position.consume_command_name();
+            self.position = CommandPosition::Argument;
             return;
         }
 
@@ -362,12 +316,13 @@ impl<'a> Highlighter<'a> {
         if !quoted && word.logical == "[[" {
             self.in_condition = true;
         }
-        self.position.command_word(&word.logical, quoted);
+        self.position = CommandPosition::after_word(&word.logical, quoted);
     }
 
     /// 引数位置の語を分類する。判定はクォート外の文字で行い、クォートには文字列色を付ける。
     fn classify_argument(&mut self, word: &Word) {
-        let style = if word.bare.starts_with('-') {
+        let option = self.position == CommandPosition::Argument && word.bare.starts_with('-');
+        let style = if option {
             // オプション
             Some("fg=cyan")
         } else if word.bare.contains('/')
@@ -656,24 +611,12 @@ fn arithmetic_close(chars: &[char], start: usize) -> Option<usize> {
     None
 }
 
-/// 後続の単語をコマンド位置として扱い続ける語。
-/// プレフィックスコマンドに加え、後続がコマンドである予約語を含む。
-fn keeps_command_position(word: &str, quoted: bool) -> bool {
-    is_prefix_command(word)
-        || (!quoted
-            && matches!(
-                word,
-                "if" | "then"
-                    | "else"
-                    | "elif"
-                    | "do"
-                    | "while"
-                    | "until"
-                    | "time"
-                    | "coproc"
-                    | "!"
-                    | "{"
-            ))
+/// 後続がコマンドになる予約語。
+fn keeps_command_position(word: &str) -> bool {
+    matches!(
+        word,
+        "if" | "then" | "else" | "elif" | "do" | "while" | "until" | "time" | "coproc" | "!" | "{"
+    )
 }
 
 /// sudo, env 等のプレフィックスコマンド（次の単語もコマンドとして扱う）
@@ -709,7 +652,7 @@ fn is_zsh_special_parameter_char(c: char) -> bool {
 }
 
 /// `>`/`<` から始まるリダイレクト演算子の終端 (排他) を返す。
-/// `>>`・`>&`・`>>&` (標準出力とエラーの追記)・CLOBBER の `|`/`!`、`<&`・`<>` を 1 トークンにする。
+/// 複製・追記・CLOBBER・ヒアドキュメント・ヒアストリングの演算子を 1 トークンにする。
 fn redirect_operator_end(chars: &[char], start: usize) -> usize {
     let mut pos = start + 1;
     if chars[start] == '>' {
@@ -720,6 +663,12 @@ fn redirect_operator_end(chars: &[char], start: usize) -> usize {
             pos += 1;
         }
         if matches!(chars.get(pos), Some('|' | '!')) {
+            pos += 1;
+        }
+    } else if chars.get(pos) == Some(&'<') {
+        pos += 1;
+        // `<<-EOF` のハイフンは行頭のタブを除く指定で、オプションの先頭ではない。
+        if matches!(chars.get(pos), Some('-' | '<')) {
             pos += 1;
         }
     } else if matches!(chars.get(pos), Some('&' | '>')) {
@@ -1327,6 +1276,34 @@ mod tests {
         let var = pairs.iter().find(|(t, _)| t == "$$");
         assert!(var.is_some(), "$$ が 1 つの変数スパンとして扱われていない");
         assert_eq!(var.unwrap().1, "fg=cyan");
+    }
+
+    #[test]
+    fn ヒアドキュメントとヒアストリングの演算子をまとめて読む() {
+        for op in ["<<-", "<<", "<<<", "0<<-", "3<<", "0<<<"] {
+            let input = format!("cat {op}EOF");
+            let spans = highlight_buffer(&input, ShellNames::default());
+            let redirects: Vec<_> = spans.iter().filter(|s| s.start >= 4).collect();
+            assert_eq!(redirects.len(), 1, "{input}: {spans:?}");
+            let span = redirects[0];
+            assert_eq!((span.start, span.end), (4, 4 + op.len()), "{input}");
+            assert_eq!(span.style, "fg=magenta");
+        }
+    }
+
+    #[test]
+    fn ハイフンで始まるリダイレクト先だけはオプション色にしない() {
+        for op in ["<< ", "<<<", "2> ", "<", ">>"] {
+            let input = format!("cat {op}-target -n");
+            let pairs = span_styles(&input, "", "");
+            assert!(!pairs.iter().any(|(word, _)| word == "-target"), "{input}");
+            assert!(
+                pairs
+                    .iter()
+                    .any(|(word, style)| word == "-n" && style == "fg=cyan"),
+                "{input}"
+            );
+        }
     }
 
     #[test]
