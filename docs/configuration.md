@@ -8,6 +8,8 @@ The home directory must also be absolute. If neither location resolves to an abs
 
 Automatic prompt and completion commands use absolute executable paths. If a command is found through an empty or relative PATH entry, it is not executed. Syntax highlighting still recognizes these entries because it checks file metadata and permissions without executing commands.
 
+If the TOML file is invalid, diagnostics show its path and, when available, the line and column. The error omits the source text and values to keep custom commands private.
+
 Configuration saves use atomic replacement and preserve existing file permissions. If the config file is a symlink, its target is updated and the link is kept. Concurrent saves use independent, exclusively created temporary files so one writer cannot overwrite another writer's in-progress data.
 
 Run `zsh-turbo configure` to edit every setting below, or edit the config file directly. The TUI loads your existing configuration; press `S` to save it to the same file.
@@ -169,21 +171,24 @@ Files transformed by external filters, such as Git LFS, may be counted as modifi
 
 ## Project task completion
 
-Task names are read from files in the current directory:
+Task definitions come from the current directory. Only `node --run` also looks in parent directories.
 
 | Command | Definition |
 | --- | --- |
 | `make <target>` | First available `GNUmakefile`, `makefile`, or `Makefile`. Includes double-colon rules such as `build::` and skips variable assignments such as `OUT :::= value`. |
 | `npm run <script>`, `npm run-script <script>`, `pnpm run <script>`, `bun run <script>`, `yarn run <script>` | `package.json` scripts |
+| `node --run <script>` | String entries in the first top-level `scripts` object of the nearest nonempty `package.json` |
 | `uv run <script>` | `pyproject.toml` `[project.scripts]` |
 | `deno task <name>` | `deno.json` or `deno.jsonc` tasks, plus `package.json` scripts |
 | `mise run <task>`, `mise r <task>` | `mise.toml` or `.mise.toml` `[tasks]`, plus executable file tasks in the default task directories (`mise-tasks/`, `.mise-tasks/`, `mise/tasks/`, `.mise/tasks/`, `.config/mise/tasks/`) |
 | `just <recipe>` | `justfile`, `Justfile`, or `.justfile` recipes (private recipes excluded) |
 | `task <name>` (Go Task) | `Taskfile.yml`/`.yaml`, including `.dist` variants (internal tasks excluded, including inherited `internal: true`) |
 
-Makefile continuations are joined before extracting targets. Deno definitions support comments, trailing commas, and object-form tasks in both `deno.json` and `deno.jsonc`. Mise file tasks use names without the final extension (`mise-tasks/build.sh` becomes `mise run build`). A leading UTF-8 BOM is accepted in task definition files. Names beginning with `-` are excluded because task runners interpret them as options.
+For `node --run`, the search skips missing, permission-denied, and zero-byte files. A malformed file, a file larger than 1 MiB, or a package with no scripts stops the search. Typing `node` alone does not trigger a help lookup unless you register it for completion.
 
-`make`, `just`, and `task` show their targets below the input as soon as the command name is typed. The other commands show scripts and tasks after the subcommand that runs them (`npm run`, `pnpm run`, `bun run`, `yarn run`, `uv run`, `deno task`, `mise run` or `mise r`). Typing only their command name, or a partial second word, lists the subcommands from `<command> --help` (Git uses `git help -a`) with descriptions instead; a word starting with `-` lists options. Choosing a subcommand inserts it with a trailing space, so `run` continues to the script list. The help output is parsed once and cached in `zsh-turbo/subcommands` under `$XDG_CACHE_HOME` (default `~/.cache`); it is read again when the executable changes, after 24 hours, or 5 minutes after a failure. Lines recalled with Up/Down or `Ctrl` + `R` do not show the subcommand list. Further input filters names by prefix; moving the cursor away from the end hides the list. While you type, up to **Suggest → Max Suggestions** rows are shown and `…` marks more; the list holds up to 256 entries, all selectable from the Down menu, and the heading counts every match even beyond that. Malformed or oversized files are ignored, and task managers are not executed while finding candidates. `zsh-turbo complete --project-only -- "make"` lists matching project tasks without history.
+Makefile continuations are joined before extracting targets. A name containing escaped spaces or full-width spaces is skipped as a whole. Other targets on the same line remain available. Deno definitions support comments, trailing commas, and object-form tasks in both `deno.json` and `deno.jsonc`. Mise file tasks use names without the final extension (`mise-tasks/build.sh` becomes `mise run build`). A leading UTF-8 BOM is accepted in task definition files. Names beginning with `-` are excluded because task runners interpret them as options.
+
+`make`, `just`, and `task` show their targets below the input as soon as the command name is typed. For commands with a run subcommand, scripts and tasks appear after that subcommand (`npm run`, `pnpm run`, `bun run`, `yarn run`, `uv run`, `deno task`, `mise run` or `mise r`). Typing only their command name, or a partial second word, lists the subcommands from `<command> --help` (Git uses `git help -a`) with descriptions instead; a word starting with `-` lists options. Choosing a subcommand inserts it with a trailing space, so `run` continues to the script list. The help output is parsed once and cached in `zsh-turbo/subcommands` under `$XDG_CACHE_HOME` (default `~/.cache`); it is read again when the executable changes, after 24 hours, or 5 minutes after a failure. Lines recalled with Up/Down or `Ctrl` + `R` do not show the subcommand list. Further input filters names by prefix; moving the cursor away from the end hides the list. While you type, up to **Suggest → Max Suggestions** rows are shown and `…` marks more; the list holds up to 256 entries, all selectable from the Down menu, and the heading counts every match even beyond that. Malformed or oversized files are ignored, and task managers are not executed while finding candidates. `zsh-turbo complete --project-only -- "make"` lists matching project tasks without history.
 
 In the task list, the task you use most often appears as ghost text, and Down opens the menu with that task selected ([how it is chosen](#task-usage-records)). The list stays in name order. While you type, the entry matching the ghost suggestion is shown in the same bold cyan as the selection in the menu opened with Down (entering the menu adds `>` at the start of the row; Enter before entering the menu does not insert it). When the rows or the terminal height cannot show it, the list scrolls until that entry is on the last row and shows `…` on the hidden side. The menu opened with Down starts from the same position. The ghost suggestion is only the task, such as `make install`, without arguments you added before (such as `PREFIX=...`). In the subcommand list, the ghost text is the continuation from history, or the first entry when history has none, and Down selects the entry matching it (`run` when the ghost is `uv run pytest -x` from history). Tab accepts the ghost suggestion, and Enter before entering the list runs the line as typed, such as `make`. **Suggest → Tab: Default** uses normal zsh completion: scripts are completed after `run` (or `task`), and other words fall back to the existing completion definitions.
 
@@ -197,14 +202,15 @@ The preferred task combines its decaying use count in the current directory with
 
 Records are saved in `${XDG_STATE_HOME:-~/.local/state}/zsh-turbo/task-usage.json` (`~/.local/state` when `XDG_STATE_HOME` is unset, empty, or a relative path). The file can be read and written only by you (0600), and its directory is created with 0700. Each record holds only the directory, the command name (such as `make` or `npm`), the task name, the decayed use count, and the last use time. The full command line and its arguments are never saved.
 
-A task is recorded when you run a line that starts with a task command, and only if the task is defined in the current directory's task files. Failed runs count too, since the record counts attempts to run a task. These forms are recorded:
+A task is recorded when you run a line that starts with a task command, and only if the task is defined in the file used for completion. Usage counts belong to the directory where you ran the command, including when `node --run` finds a parent package. Failed runs count too, since the record counts attempts to run a task. These forms are recorded:
 
 - `make <target>` with a single target. `VAR=value` and options such as `-j8` are allowed, but lines that read another Makefile with `-C`, `-f`, `--directory`, `--file`, or `--makefile` are skipped.
 - `just <recipe>` and `task <name>`
 - `npm run <script>`, `npm run-script <script>`, `pnpm run <script>`, `bun run <script>`, `yarn run <script>`, and `uv run <script>`
+- `node --run <script>`
 - `deno task <name>`, `mise run <task>`, and `mise r <task>`
 
-Commands other than `make` may also take arguments after the task name. However, a line with an option (a word starting with `-`) before `--` is not recorded, wherever the option appears: options such as `npm run build --prefix ../other`, `task build -d ../other`, and `pnpm run dev --filter web` can change where the task runs or which task file is read. Arguments after `--` are passed to the task, so `npm run build -- --watch` is recorded as `build`.
+Commands other than `make` may also take arguments after the task name. Apart from the required `--run` in `node --run`, options before `--` prevent recording. For example, `npm run build --prefix ../other`, `task build -d ../other`, and `pnpm run dev --filter web` can change where the task runs or which task file is read. Arguments after `--` are passed to the task, so `npm run build -- --watch` is recorded as `build`.
 
 Lines containing `;`, `&`, `|`, `<`, `>`, parentheses, quotes, or backslashes, lines with more than one target, and lines starting with a space (the usual way to keep a command out of history) are not recorded. At most 1000 directory and task pairs are kept, and pairs whose weight falls below 0.01 (about 200 days after a single use) are dropped.
 
