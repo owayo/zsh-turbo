@@ -112,7 +112,7 @@ def generate():
         "OR (and the legacy / notation) denotes alternative licenses; AND denotes combined terms.",
         "Reproducing alternative license texts does not turn OR into AND.",
         "",
-        "Cargo.lock SHA-256: `{}`".format(digest),
+        f"Cargo.lock SHA-256: `{digest}`",
         "",
         "## MPL source availability",
         "",
@@ -127,7 +127,7 @@ def generate():
         "Its upstream attribution and Apache-2.0 terms are in licenses/MesloLGS-NF.txt.",
         "The installer also saves these terms beside the fonts.",
         "",
-        "## Packages ({})".format(len(packages)),
+        f"## Packages ({len(packages)})",
         "",
         "The source archive links contain the exact published crate versions used by Cargo.lock.",
         "The two winapi GNU import-library crates omit license files from their archives;",
@@ -150,11 +150,9 @@ def generate():
             if content not in documents:
                 documents[content] = len(documents) + 1
             number = documents[content]
-            refs.append("[{}](#document-{})".format(filename, number))
+            refs.append(f"[{filename}](#document-{number})")
         name, version = package["name"], package["version"]
-        source = "https://static.crates.io/crates/{0}/{0}-{1}.crate".format(
-            name, version
-        )
+        source = f"https://static.crates.io/crates/{name}/{name}-{version}.crate"
         lines.append(
             "| {} {} | {} | [source]({}) | {} |".format(
                 name, version, package["license"], source, "; ".join(refs)
@@ -167,7 +165,7 @@ def generate():
             fence += "`"
         lines.extend(
             [
-                "### Document {}".format(number),
+                f"### Document {number}",
                 "",
                 fence + "text",
                 content.rstrip("\n"),
