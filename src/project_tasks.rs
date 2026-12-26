@@ -247,12 +247,16 @@ fn few_brackets(text: &str) -> bool {
     text.bytes().filter(|b| matches!(b, b'[' | b'{')).count() <= MAX_OPENING_BRACKETS
 }
 
+fn ends_with_unpaired_backslash(text: &str) -> bool {
+    text.bytes().rev().take_while(|&b| b == b'\\').count() % 2 == 1
+}
+
 /// バックスラッシュと改行で続く物理行を、GNU make と同じく 1 つの論理行にまとめる
 fn make_logical_lines(text: &str) -> Vec<String> {
     let mut lines = Vec::new();
     let mut current: Option<String> = None;
     for line in text.lines() {
-        let continued = line.bytes().rev().take_while(|&b| b == b'\\').count() % 2 == 1;
+        let continued = ends_with_unpaired_backslash(line);
         let body = if continued {
             &line[..line.len() - 1]
         } else {
@@ -261,7 +265,7 @@ fn make_logical_lines(text: &str) -> Vec<String> {
         match current.as_mut() {
             Some(logical) => {
                 logical.push(' ');
-                logical.push_str(body.trim_start());
+                logical.push_str(body.trim_ascii_start());
             }
             None => current = Some(body.to_owned()),
         }
@@ -288,9 +292,9 @@ fn make_targets(cwd: &Path) -> Vec<String> {
         if line.starts_with('\t') {
             continue;
         }
-        let line = line.split('#').next().unwrap_or("").trim();
+        let line = line.split('#').next().unwrap_or("").trim_ascii();
         let directive = line
-            .split_whitespace()
+            .split_ascii_whitespace()
             .find(|word| !matches!(*word, "override" | "export" | "private"));
         if directive == Some("define") {
             define_depth += 1;
@@ -305,7 +309,7 @@ fn make_targets(cwd: &Path) -> Vec<String> {
         let Some((heads, rest)) = line.split_once(':') else {
             continue;
         };
-        let rest = rest.trim_start();
+        let rest = rest.trim_ascii_start();
         if heads.contains(['=', '$', '%'])
             || rest.starts_with('=')
             || rest.starts_with(":=")
@@ -313,12 +317,14 @@ fn make_targets(cwd: &Path) -> Vec<String> {
         {
             continue;
         }
-        targets.extend(
-            heads
-                .split_whitespace()
-                .filter(|name| !name.starts_with('.') && safe_name(name))
-                .map(str::to_owned),
-        );
+        // 全角空白は名前の一部。エスケープされた空白を含む名前は断片も候補にしない。
+        let mut continued = false;
+        for name in heads.split_ascii_whitespace() {
+            if !continued && !name.starts_with('.') && safe_name(name) {
+                targets.push(name.to_owned());
+            }
+            continued = ends_with_unpaired_backslash(name);
+        }
     }
     targets.sort_unstable();
     targets.dedup();
@@ -741,6 +747,22 @@ mod tests {
         )
         .unwrap();
         assert_eq!(make_targets(tmp.path()), ["build", "check"]);
+    }
+
+    #[test]
+    fn makeの空白入りターゲットの断片を別の名前として補完しない() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::write(
+            tmp.path().join("Makefile"),
+            "固有　目標 other:\nfoo\\ bar check:\nfirst two\\ more\\ words last:\n　先頭:\n末尾　:\n\
+             a\\\\ second:\nb\\\tjoined ok:\nc\\  joined:\n",
+        )
+        .unwrap();
+        assert_eq!(
+            make_targets(tmp.path()),
+            ["check", "first", "last", "ok", "other", "second"]
+        );
+        assert!(!defines("make", "bar", tmp.path()));
     }
 
     #[test]
