@@ -1,6 +1,6 @@
 //! リポジトリなど信頼できない場所にある小さな設定ファイルを、上限付きで読む。
 
-use std::io::Read;
+use std::io::{self, Read};
 use std::path::Path;
 
 /// タスク定義や package.json として読む上限。
@@ -10,27 +10,37 @@ pub(crate) const PROJECT_FILE_LIMIT: u64 = 1024 * 1024;
 /// デバイスや FIFO は長さが 0 と報告されるため、長さの確認だけでは防げない
 /// (`/dev/zero` へのリンクは読み続け、FIFO は書き手が来るまで返らない)。
 pub(crate) fn read_to_string(path: &Path, limit: u64) -> Option<String> {
-    let metadata = path.metadata().ok()?;
+    read_limited(path, limit).ok()
+}
+
+fn read_limited(path: &Path, limit: u64) -> io::Result<String> {
+    let metadata = path.metadata()?;
     if !metadata.is_file() || metadata.len() > limit {
-        return None;
+        return Err(io::ErrorKind::InvalidData.into());
     }
     let mut text = String::new();
-    std::fs::File::open(path)
-        .ok()?
+    std::fs::File::open(path)?
         .take(limit.saturating_add(1))
-        .read_to_string(&mut text)
-        .ok()?;
+        .read_to_string(&mut text)?;
     // 確認の後に伸びたファイルも上限を超えたら読まなかったことにする
-    (text.len() as u64 <= limit).then_some(text)
+    if text.len() as u64 > limit {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    Ok(text)
 }
 
 pub(crate) fn read_project_text(path: &Path) -> Option<String> {
-    let mut text = read_to_string(path, PROJECT_FILE_LIMIT)?;
+    try_read_project_text(path).ok()
+}
+
+/// 親を探索する場合は、不在や権限不足をサイズ超過や不正な UTF-8 と区別する。
+pub(crate) fn try_read_project_text(path: &Path) -> io::Result<String> {
+    let mut text = read_limited(path, PROJECT_FILE_LIMIT)?;
     // npm と同様に、ファイル先頭の UTF-8 BOM を 1 個だけ外す。
     if text.starts_with('\u{feff}') {
         text.remove(0);
     }
-    Some(text)
+    Ok(text)
 }
 
 #[cfg(test)]

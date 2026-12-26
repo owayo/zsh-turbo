@@ -79,6 +79,29 @@ fn parse(response: &str) -> (Option<&str>, Option<&str>, Vec<&str>) {
 }
 
 #[test]
+fn nodeの親パッケージのタスクを実行場所の利用記録と履歴で選ぶ() {
+    let tmp = setup("", "node --run test -- --watch\n");
+    let root = tmp.path();
+    std::fs::write(
+        root.join("package.json"),
+        r#"{"scripts":{"build":"true","test":"true"}}"#,
+    )
+    .unwrap();
+    let response = ui_list(root, "node --run");
+    let (ghost, select, items) = parse(&response);
+    assert_eq!(items, ["node --run build", "node --run test"]);
+    assert_eq!(ghost, Some("node --run test"));
+    assert_eq!(select, Some("2"));
+    record(root, "node --run missing");
+    assert!(store(root).is_empty());
+    for _ in 0..4 {
+        record(root, "node --run build");
+    }
+    assert_eq!(suggest(root, "node --run").trim_end(), "node --run build");
+    assert_eq!(parse(&ui_list(root, "node --run")).1, Some("1"));
+}
+
+#[test]
 fn よく使うタスクを初期選択とghostにしディレクトリでの利用が重なると上書きする() {
     let tmp = setup(
         "build:\ncheck:\ninstall:\ntest:\n",

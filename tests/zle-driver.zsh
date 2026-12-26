@@ -289,6 +289,9 @@ zpty -b fixture zsh -di || exit 1
     await_fixture ghost 'llo' || exit 39
     zpty -w -n fixture $'\x15npm run de'
     await_fixture ghost 'v' || exit 39
+    zpty -w -n fixture $'\x15node --run'
+    await_fixture project $'node --run dev\nnode --run test' || exit 39
+    await_fixture ghost ' dev' || exit 39
     zpty -w -n fixture $'\x15yarn run de'
     await_fixture ghost 'v' || exit 39
     zpty -w -n fixture $'\x15deno task ch'
@@ -346,6 +349,8 @@ zpty -b fixture zsh -di || exit 1
     await_fixture buffer 'uv run hello ' || exit 44
     zpty -w -n fixture $'\x15npm run de\t'
     await_fixture buffer 'npm run dev ' || exit 45
+    zpty -w -n fixture $'\x15node --run te\t'
+    await_fixture buffer 'node --run test ' || exit 45
     zpty -w -n fixture $'\x15yarn run de\t'
     await_fixture buffer 'yarn run dev ' || exit 46
     zpty -w -n fixture $'\x15deno task ch\t'

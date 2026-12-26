@@ -54,7 +54,7 @@ fn candidates_in(query: &str, cwd: &Path, max: usize) -> Vec<String> {
 
 /// タスクを実行するコマンド。zsh 側は利用記録の前にこの名前で始まる行だけを選ぶ
 pub const COMMANDS: &[&str] = &[
-    "make", "just", "task", "npm", "pnpm", "bun", "yarn", "uv", "deno", "mise",
+    "make", "just", "task", "npm", "pnpm", "bun", "yarn", "uv", "deno", "mise", "node",
 ];
 
 /// make・just・task はターゲットやレシピを直接引数に取る
@@ -62,10 +62,10 @@ fn takes_task_directly(command: &str) -> bool {
     matches!(command, "make" | "just" | "task")
 }
 
-/// スクリプト・タスクの前に `run` などのサブコマンドが要る CLI と、そのサブコマンド。
-/// 名前だけを入力した段階では、CLI 自身のサブコマンドを一覧にする。
+/// スクリプト・タスクの前に必要なサブコマンドまたはオプション。
 fn run_keywords(command: &str) -> Option<&'static [&'static str]> {
     Some(match command {
+        "node" => &["--run"],
         "npm" => &["run", "run-script"],
         "pnpm" | "bun" | "yarn" | "uv" => &["run"],
         "deno" => &["task"],
@@ -76,15 +76,17 @@ fn run_keywords(command: &str) -> Option<&'static [&'static str]> {
 
 /// スクリプト・タスクの前にサブコマンドを取る CLI かどうか。
 pub fn runs_tasks_via_subcommand(command: &str) -> bool {
-    run_keywords(command).is_some()
+    // オプションだけを使う node では、名前の入力だけで --help を実行しない。
+    run_keywords(command).is_some_and(|words| words.iter().any(|word| !word.starts_with('-')))
 }
 
-/// `command` がカレントディレクトリの定義ファイルから読むタスク名 (名前順)
+/// `command` がこのディレクトリで実行できるタスク名 (名前順)
 fn task_names(command: &str, cwd: &Path) -> Option<Vec<String>> {
     Some(match command {
         "make" => make_targets(cwd),
         "just" => just_recipes(cwd),
         "task" => taskfile_tasks(cwd),
+        "node" => node_scripts(cwd),
         "npm" | "bun" | "yarn" => package_scripts(cwd, false),
         "pnpm" => package_scripts(cwd, true),
         "uv" => uv_scripts(cwd),
@@ -338,10 +340,11 @@ fn package_scripts(cwd: &Path, pnpm: bool) -> Vec<String> {
     let Ok(document) = serde_json::from_str::<serde_json::Value>(&text) else {
         return Vec::new();
     };
-    let Some(scripts) = document
-        .get("scripts")
-        .and_then(serde_json::Value::as_object)
-    else {
+    script_names(&document["scripts"], pnpm)
+}
+
+fn script_names(value: &serde_json::Value, pnpm: bool) -> Vec<String> {
+    let Some(scripts) = value.as_object() else {
         return Vec::new();
     };
     let mut names: Vec<String> = scripts
@@ -353,6 +356,53 @@ fn package_scripts(cwd: &Path, pnpm: bool) -> Vec<String> {
         .collect();
     names.sort_unstable();
     names
+}
+
+fn node_scripts(cwd: &Path) -> Vec<String> {
+    use std::io::ErrorKind;
+    for dir in cwd.ancestors() {
+        let path = dir.join("package.json");
+        match crate::small_file::try_read_project_text(&path) {
+            Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::PermissionDenied) => {
+                continue;
+            }
+            // BOM だけのファイルは 0 バイトではないため、そこで探索を止める。
+            Ok(text) if text.is_empty() && path.metadata().is_ok_and(|m| m.len() == 0) => continue,
+            Ok(text) => return parse_node_scripts(&text).unwrap_or_default(),
+            Err(_) => break,
+        }
+    }
+    Vec::new()
+}
+
+/// Node.js はルートの scripts が重複した場合に最初の値を採る。
+/// 文書全体を Value にすると最後の値で上書きされる。
+fn parse_node_scripts(text: &str) -> serde_json::Result<Vec<String>> {
+    use serde::de::{Deserializer, MapAccess, Visitor};
+
+    struct Scripts;
+    impl<'de> Visitor<'de> for Scripts {
+        type Value = Vec<String>;
+
+        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("package.json のオブジェクト")
+        }
+
+        fn visit_map<M: MapAccess<'de>>(self, mut map: M) -> Result<Self::Value, M::Error> {
+            let mut names = None;
+            while let Some((key, value)) = map.next_entry::<String, serde_json::Value>()? {
+                if key == "scripts" && names.is_none() {
+                    names = Some(script_names(&value, false));
+                }
+            }
+            Ok(names.unwrap_or_default())
+        }
+    }
+
+    let mut parser = serde_json::Deserializer::from_str(text);
+    let names = parser.deserialize_map(Scripts)?;
+    parser.end()?;
+    Ok(names)
 }
 
 fn uv_scripts(cwd: &Path) -> Vec<String> {
@@ -712,6 +762,91 @@ mod tests {
             labeled_in("mise r te", tmp.path(), 10),
             [("test".to_owned(), "mise r test".to_owned())]
         );
+    }
+
+    #[test]
+    fn nodeは最寄りの空でない定義から安全なスクリプト名だけを読む() {
+        let tmp = tempfile::tempdir().unwrap();
+        let child = tmp.path().join("src");
+        std::fs::create_dir(&child).unwrap();
+        std::fs::write(
+            tmp.path().join("package.json"),
+            r#"{"scripts":{"parent":"true"}}"#,
+        )
+        .unwrap();
+        let manifest = child.join("package.json");
+        assert_eq!(
+            candidates_in("node --run", &child, 10),
+            ["node --run parent"]
+        );
+        assert!(candidates_in("npm run", &child, 10).is_empty());
+        assert!(!runs_tasks_via_subcommand("node"));
+        std::fs::write(&manifest, "").unwrap();
+        assert!(defines("node", "parent", &child));
+        std::fs::write(
+            &manifest,
+            r#"{"nested":{"scripts":{"inner":"true"}},"scripts":{"test":"true","dev":"true","bad":42,"-x":"true","a;b":"true"},"scripts":{"later":"true"}}"#,
+        )
+        .unwrap();
+        let list = list_in("node --run", &child, 1, false);
+        assert_eq!(list.input, "node --run ");
+        assert_eq!(list.total, 2);
+        assert_eq!(list.items[0].1, "node --run dev");
+        assert_eq!(
+            candidates_in("node  --run  t", &child, 10),
+            ["node  --run  test"]
+        );
+        for query in [
+            "node",
+            "node run",
+            "node app.js --run ",
+            "node -- --run ",
+            "node --runner",
+            "node --run test",
+            "node --run test -- ",
+        ] {
+            assert!(candidates_in(query, &child, 10).is_empty(), "{query}");
+        }
+        assert_eq!(invocation("node --run dev -- -x"), Some(("node", "dev")));
+        assert_eq!(invocation("node run dev"), None);
+        assert_eq!(invocation("node --run dev --run test"), None);
+    }
+
+    #[test]
+    fn nodeは壊れた定義やスクリプトのない定義を越えて親を探さない() {
+        let tmp = tempfile::tempdir().unwrap();
+        let child = tmp.path().join("src");
+        std::fs::create_dir(&child).unwrap();
+        std::fs::write(
+            tmp.path().join("package.json"),
+            r#"{"scripts":{"parent":"true"}}"#,
+        )
+        .unwrap();
+        let manifest = child.join("package.json");
+        for content in [
+            "{}",
+            "{",
+            " ",
+            "\u{feff}",
+            r#"{"scripts":null}"#,
+            r#"{"scripts":null,"scripts":{"later":"true"}}"#,
+            r#"{"scripts":{"bad":"true"}}x"#,
+        ] {
+            std::fs::write(&manifest, content).unwrap();
+            assert!(
+                candidates_in("node --run ", &child, 10).is_empty(),
+                "{content}"
+            );
+        }
+        std::fs::write(&manifest, [0xff]).unwrap();
+        assert!(candidates_in("node --run ", &child, 10).is_empty());
+        let mut text = String::from("\u{feff}{\"scripts\":{\"local\":\"true\"}}");
+        text.push_str(&" ".repeat(crate::small_file::PROJECT_FILE_LIMIT as usize - text.len()));
+        std::fs::write(&manifest, &text).unwrap();
+        assert!(defines("node", "local", &child));
+        text.push(' ');
+        std::fs::write(&manifest, text).unwrap();
+        assert!(candidates_in("node --run ", &child, 10).is_empty());
     }
 
     #[cfg(unix)]

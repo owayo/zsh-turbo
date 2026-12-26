@@ -1152,7 +1152,7 @@ sleep 0.3
         let mut config = config::Config::default();
         let script = render_init(&config);
         assert!(script.contains(
-            "typeset -ga _ZSH_TURBO_TASK_COMMANDS=('make' 'just' 'task' 'npm' 'pnpm' 'bun' 'yarn' 'uv' 'deno' 'mise')"
+            "typeset -ga _ZSH_TURBO_TASK_COMMANDS=('make' 'just' 'task' 'npm' 'pnpm' 'bun' 'yarn' 'uv' 'deno' 'mise' 'node')"
         ));
         assert!(script.contains("typeset -g ZSH_TURBO_RECORD_TASK_USAGE='1'"));
         assert!(script.contains("typeset -g ZSH_TURBO_RECORD_DIRECTORY_HISTORY='1'"));
