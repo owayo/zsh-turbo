@@ -4,16 +4,16 @@ function _zsh_turbo_project_completion() {
     setopt extendedglob ${_comp_options[@]}
     local target="${words[1]:t}" query="" full delegate
     local -a names
-    # make・just・task はターゲットを直接取る。ほかは `run` 等の後だけスクリプトを補完し、
+    # make・just・task はターゲットを直接取る。ほかは `run` や `--run` 等の後だけスクリプトを補完し、
     # 2 語目 (サブコマンド) は各 CLI 本来の補完に任せる。
     case "$target" in
         make|just|task)
             (( CURRENT == 2 )) && query="$target $PREFIX"
             ;;
-        pnpm|bun|yarn|uv|npm|deno|mise)
+        pnpm|bun|yarn|uv|npm|deno|mise|node)
             if (( CURRENT == 3 )); then
                 case "$target:${words[2]}" in
-                    pnpm:run|bun:run|yarn:run|uv:run|npm:run|npm:run-script|deno:task|mise:run|mise:r)
+                    pnpm:run|bun:run|yarn:run|uv:run|npm:run|npm:run-script|deno:task|mise:run|mise:r|node:--run)
                         query="$target ${words[2]} $PREFIX"
                         ;;
                 esac
@@ -42,7 +42,7 @@ typeset -gA _ZSH_TURBO_PROJECT_FALLBACK
 () {
     emulate -L zsh
     local target
-    for target in make pnpm bun uv npm yarn deno mise just task; do
+    for target in "${_ZSH_TURBO_TASK_COMMANDS[@]}"; do
         _ZSH_TURBO_PROJECT_FALLBACK[$target]="${_comps[$target]:-}"
         compdef _zsh_turbo_project_completion "$target"
     done
