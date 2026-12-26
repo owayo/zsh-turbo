@@ -7,6 +7,42 @@ fn cli(config_home: &std::path::Path) -> Command {
 }
 
 #[test]
+fn 設定エラーは位置だけを示しコマンド本文や不正な値を出力しない() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("zsh-turbo");
+    std::fs::create_dir(&dir).unwrap();
+    for (text, position) in [
+        (
+            "[[prompt.custom]]\ncommand = \"例示_MARKER\n",
+            "line 2, column 21",
+        ),
+        (
+            "[suggest]\nmax_suggestions = 'MARKER'\n",
+            "line 2, column 19",
+        ),
+    ] {
+        std::fs::write(dir.join("config.toml"), text).unwrap();
+        for args in [&["suggest", "x"][..], &["configure"], &["doctor"]] {
+            let output = cli(tmp.path())
+                .args(args)
+                .current_dir(tmp.path())
+                .env("PATH", "")
+                .env("XDG_STATE_HOME", tmp.path().join("state"))
+                .output()
+                .unwrap();
+            assert_eq!(output.status.success(), args[0] != "configure");
+            let diagnostic = format!(
+                "{}{}",
+                String::from_utf8_lossy(&output.stderr),
+                String::from_utf8_lossy(&output.stdout)
+            );
+            assert!(!diagnostic.contains("MARKER"), "{args:?}: {diagnostic}");
+            assert!(diagnostic.contains(position), "{args:?}: {diagnostic}");
+        }
+    }
+}
+
+#[test]
 fn bomとcrlfを含むpackage_jsonから親のパッケージとカレントのタスクを表示する() {
     let tmp = tempfile::tempdir().unwrap();
     let project = tmp.path().join("project");

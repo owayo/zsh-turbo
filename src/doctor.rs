@@ -84,7 +84,7 @@ fn check_configuration() {
     if path.exists() {
         ok(&format!("Config file: {}", path.display()));
         match std::fs::read_to_string(&path) {
-            Ok(content) => match toml::from_str::<config::Config>(&content) {
+            Ok(content) => match config::parse_config(&content) {
                 Ok(cfg) => {
                     ok(&format!("  Style: {}", cfg.prompt.prompt_style));
                     ok(&format!("  Font:  {}", cfg.prompt.font_level));
@@ -100,7 +100,7 @@ fn check_configuration() {
                         ok(&format!("  Custom segments: {}", cfg.prompt.custom.len()));
                     }
                 }
-                Err(e) => warn(&format!("  Parse error: {e}")),
+                Err(e) => warn(&format!("  {e}")),
             },
             Err(e) => warn(&format!("  Read error: {e}")),
         }

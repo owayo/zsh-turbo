@@ -409,7 +409,7 @@ pub fn load_config_strict() -> std::io::Result<Config> {
 
 fn load_config_strict_from(path: &Path) -> std::io::Result<Config> {
     match std::fs::read_to_string(path) {
-        Ok(content) => toml::from_str(&content).map_err(|e| {
+        Ok(content) => parse_config(&content).map_err(|e| {
             std::io::Error::new(
                 std::io::ErrorKind::InvalidData,
                 format!("{}: {e}", path.display()),
@@ -418,6 +418,18 @@ fn load_config_strict_from(path: &Path) -> std::io::Result<Config> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Config::default()),
         Err(e) => Err(e),
     }
+}
+
+/// TOML のエラー本文にはコマンドや設定値が含まれるため、位置だけを伝える。
+pub(crate) fn parse_config(content: &str) -> Result<Config, String> {
+    toml::from_str(content).map_err(|error| {
+        let Some(before) = error.span().and_then(|span| content.get(..span.start)) else {
+            return "TOML parse error".to_owned();
+        };
+        let line = before.bytes().filter(|&b| b == b'\n').count() + 1;
+        let column = before.rsplit('\n').next().unwrap_or("").chars().count() + 1;
+        format!("TOML parse error at line {line}, column {column}")
+    })
 }
 
 #[cfg(test)]
@@ -455,7 +467,7 @@ fn load_config_from(path: &std::path::Path) -> Config {
                 return Config::default();
             }
         };
-        match toml::from_str(&content) {
+        match parse_config(&content) {
             Ok(c) => c,
             Err(e) => {
                 eprintln!(
