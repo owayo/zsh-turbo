@@ -294,6 +294,11 @@ zpty -b fixture zsh -di || exit 1
     await_fixture ghost ' dev' || exit 39
     zpty -w -n fixture $'\x15yarn run de'
     await_fixture ghost 'v' || exit 39
+    zpty -w -n fixture $'\x15yarn workspace @de'
+    await_fixture ghost 'mo/components' || exit 39
+    zpty -w -n fixture $'\x15yarn workspace @demo/components run bu'
+    await_fixture project 'yarn workspace @demo/components run build:ui' || exit 39
+    await_fixture ghost 'ild:ui' || exit 39
     zpty -w -n fixture $'\x15deno task ch'
     await_fixture ghost 'eck' || exit 39
     zpty -w -n fixture $'\x15mise run bu'
@@ -353,6 +358,10 @@ zpty -b fixture zsh -di || exit 1
     await_fixture buffer 'node --run test ' || exit 45
     zpty -w -n fixture $'\x15yarn run de\t'
     await_fixture buffer 'yarn run dev ' || exit 46
+    zpty -w -n fixture $'\x15yarn workspace @de\t'
+    await_fixture buffer 'yarn workspace @demo/components ' || exit 46
+    zpty -w -n fixture $'run bu\t'
+    await_fixture buffer 'yarn workspace @demo/components run build:ui ' || exit 46
     zpty -w -n fixture $'\x15deno task ch\t'
     await_fixture buffer 'deno task check ' || exit 47
     zpty -w -n fixture $'\x15mise run bu\t'

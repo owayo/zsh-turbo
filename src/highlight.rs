@@ -67,6 +67,8 @@ struct Highlighter<'a> {
     spans: Vec<Span>,
     classifier: Classifier<'a>,
     position: CommandPosition,
+    // リダイレクト先を読み終えたら、演算子直前の位置に戻る。
+    after_redirect: CommandPosition,
     // `( … )` サブシェルの深さ。0 より大きい間は `)` で語を区切る
     subshell_depth: usize,
     // `[[ … ]]` の中か。中の `&&`/`||` は条件の演算子でコマンド区切りではない
@@ -81,6 +83,7 @@ impl<'a> Highlighter<'a> {
             spans: Vec::new(),
             classifier,
             position: CommandPosition::Command,
+            after_redirect: CommandPosition::Argument,
             subshell_depth: 0,
             in_condition: false,
         }
@@ -146,7 +149,13 @@ impl<'a> Highlighter<'a> {
         };
         self.push_span(self.pos, end, "fg=cyan");
         self.pos = end;
-        self.position = CommandPosition::Argument;
+        if self.position != CommandPosition::RedirectTarget {
+            self.position = CommandPosition::Argument;
+        } else if end == self.chars.len() || ends_word(&self.chars, end, "", 0, self.word_context())
+        {
+            // `>$dir/out` のように語が続く間は、残りもリダイレクト先として読む。
+            self.position = self.after_redirect;
+        }
         true
     }
 
@@ -157,7 +166,10 @@ impl<'a> Highlighter<'a> {
         };
         self.push_span(self.pos, end, "fg=magenta");
         self.pos = end;
-        self.position = CommandPosition::RedirectTarget;
+        if self.position != CommandPosition::RedirectTarget {
+            self.after_redirect = self.position;
+            self.position = CommandPosition::RedirectTarget;
+        }
         true
     }
 
@@ -219,16 +231,16 @@ impl<'a> Highlighter<'a> {
         self.position = CommandPosition::Argument;
     }
 
+    fn word_context(&self) -> WordScanContext {
+        WordScanContext {
+            expects_command: self.position.expects_command(),
+            in_subshell: self.subshell_depth > 0,
+        }
+    }
+
     /// 通常の単語トークンを読み、分類してスパンを付ける。
     fn consume_word(&mut self) {
-        let word = scan_word(
-            &self.chars,
-            self.pos,
-            WordScanContext {
-                expects_command: self.position.expects_command(),
-                in_subshell: self.subshell_depth > 0,
-            },
-        );
+        let word = scan_word(&self.chars, self.pos, self.word_context());
         self.pos = word.end;
         if self.try_consume_function_definition(&word) || self.try_close_condition(&word) {
             return;
@@ -237,7 +249,9 @@ impl<'a> Highlighter<'a> {
             self.classify_command_word(&word);
         } else {
             self.classify_argument(&word);
-            self.position = CommandPosition::Argument;
+            if self.position == CommandPosition::RedirectTarget {
+                self.position = self.after_redirect;
+            }
         }
     }
 
@@ -2164,55 +2178,55 @@ mod tests {
     }
 
     #[test]
-    fn highlight_セミコロン直後のリダイレクト先はコマンド扱いしない() {
-        // `; > file` の `file` はリダイレクト先（引数）であり、新コマンドではない。
-        // 旧バグでは `;` で after_pipe_or_semi=true、リダイレクト演算子が
-        // is_command_position=false のみ落として after_pipe_or_semi が残り、
-        // `CommandPosition::expects_command` で `out` が
-        // classify_command に渡されてコマンド扱いされてしまっていた（回帰防止）。
-        let pairs = span_styles("ls ; > out rest", "", "");
-        let out = pairs.iter().find(|(t, _)| t == "out");
-        assert!(
-            out.is_none(),
-            "リダイレクト先 out にコマンドスパンが付いてはならない: {pairs:?}"
-        );
-        let rest = pairs.iter().find(|(t, _)| t == "rest");
-        assert!(
-            rest.is_none(),
-            "リダイレクト先の後続単語 rest にコマンドスパンが付いてはならない: {pairs:?}"
-        );
+    fn コマンドの前にあるリダイレクトは宛先の一語だけを消費する() {
+        for prefix in [
+            ">out",
+            "true; > out",
+            "true | <in",
+            "true; &> out",
+            "true; 2> err",
+            "2>&1",
+            "A=1 >-out <'入力 ファイル'",
+            "> $out",
+            "> ${dir}/out",
+            "> $dir/$name",
+            "<<<text",
+            "sudo >out",
+        ] {
+            let input = format!("{prefix} echo argument");
+            let pairs = span_styles(&input, "", "");
+            assert_eq!(
+                pairs.last(),
+                Some(&("echo".into(), "fg=green".into())),
+                "{input}: {pairs:?}"
+            );
+            assert!(
+                !pairs.iter().any(|(word, _)| matches!(
+                    word.as_str(),
+                    "out" | "in" | "err" | "-out" | "1" | "text"
+                )),
+                "{input}: {pairs:?}"
+            );
+        }
     }
 
     #[test]
-    fn highlight_パイプ直後のリダイレクト先はコマンド扱いしない() {
-        // `| > file` も `; > file` と同じく後続単語が新コマンドにならないこと。
-        let pairs = span_styles("ls | > out rest", "", "");
-        let rest = pairs.iter().find(|(t, _)| t == "rest");
-        assert!(
-            rest.is_none(),
-            "パイプ直後のリダイレクト先後続 rest にスパンが付いてはならない: {pairs:?}"
-        );
-    }
-
-    #[test]
-    fn highlight_セミコロン直後のampリダイレクト後もコマンド扱いしない() {
-        // `&>` リダイレクトでも同じ挙動になること。
-        let pairs = span_styles("ls ; &> out rest", "", "");
-        let rest = pairs.iter().find(|(t, _)| t == "rest");
-        assert!(
-            rest.is_none(),
-            "&> リダイレクト先後続 rest にスパンが付いてはならない: {pairs:?}"
-        );
-    }
-
-    #[test]
-    fn highlight_セミコロン直後のfd複製リダイレクト後もコマンド扱いしない() {
-        // `2>` 等の fd 指定リダイレクトでも同じ挙動になること。
-        let pairs = span_styles("ls ; 2> err rest", "", "");
-        let rest = pairs.iter().find(|(t, _)| t == "rest");
-        assert!(
-            rest.is_none(),
-            "fd 指定リダイレクト先後続 rest にスパンが付いてはならない: {pairs:?}"
+    fn リダイレクト後もプレフィックスと通常引数を区別する() {
+        for input in [
+            "sudo >out -u user echo",
+            "echo >out -n rest",
+            "echo >$dir/out -n rest",
+        ] {
+            let pairs = span_styles(input, "", "");
+            let (last, style) = pairs.last().unwrap();
+            assert!(
+                last.starts_with('-') && style == "fg=cyan",
+                "{input}: {pairs:?}"
+            );
+        }
+        assert_eq!(
+            span_styles("> ", "", ""),
+            [(">".into(), "fg=magenta".into())]
         );
     }
 
@@ -2258,21 +2272,23 @@ mod tests {
                     ("-x", "fg=cyan"),
                 ],
             ),
-            // 区切り直後のリダイレクトの先とその後の語はコマンドではない
+            // 区切り直後のリダイレクト先を読み終えたらコマンド位置へ戻る
             (
-                "true; >| file rest",
+                "true; >| file echo",
                 &[
                     ("true", "fg=green"),
                     (";", "fg=magenta"),
                     (">|", "fg=magenta"),
+                    ("echo", "fg=green"),
                 ],
             ),
             (
-                "true | 2>&1 rest",
+                "true | 2>&1 echo",
                 &[
                     ("true", "fg=green"),
                     ("|", "fg=magenta"),
                     ("2>&", "fg=magenta"),
+                    ("echo", "fg=green"),
                 ],
             ),
             // 区切りの後はプレフィックス直後の扱いが消え、`-` 始まりの語は未知コマンド

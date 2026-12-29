@@ -11,7 +11,13 @@ function _zsh_turbo_project_completion() {
             (( CURRENT == 2 )) && query="$target $PREFIX"
             ;;
         pnpm|bun|yarn|uv|npm|deno|mise|node)
-            if (( CURRENT == 3 )); then
+            if [[ "$target:${words[2]}" == yarn:workspace ]]; then
+                if (( CURRENT == 3 )); then
+                    query="yarn workspace $PREFIX"
+                elif (( CURRENT == 5 )) && [[ "${words[4]}" == run && "${words[3]}" != *[[:space:]]* ]]; then
+                    query="yarn workspace ${words[3]} run $PREFIX"
+                fi
+            elif (( CURRENT == 3 )); then
                 case "$target:${words[2]}" in
                     pnpm:run|bun:run|yarn:run|uv:run|npm:run|npm:run-script|deno:task|mise:run|mise:r|node:--run)
                         query="$target ${words[2]} $PREFIX"
