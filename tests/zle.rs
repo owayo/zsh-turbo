@@ -23,7 +23,13 @@ fn 実zleで薄い候補と履歴選択と通常補完が動作する() {
     .unwrap();
     std::fs::write(
         root.join("package.json"),
-        r#"{"scripts":{"dev":"vite","test":"node test.js"}}"#,
+        r#"{"workspaces":["packages/*"],"scripts":{"dev":"vite","test":"node test.js"}}"#,
+    )
+    .unwrap();
+    std::fs::create_dir_all(root.join("packages/ui kit")).unwrap();
+    std::fs::write(
+        root.join("packages/ui kit/package.json"),
+        r#"{"name":"@demo/components","scripts":{"build:ui":"true"}}"#,
     )
     .unwrap();
     std::fs::write(

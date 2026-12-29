@@ -171,18 +171,21 @@ Files transformed by external filters, such as Git LFS, may be counted as modifi
 
 ## Project task completion
 
-Task definitions come from the current directory. Only `node --run` also looks in parent directories.
+Task definitions come from the current directory. `node --run` and `yarn workspace` also look in parent directories.
 
 | Command | Definition |
 | --- | --- |
 | `make <target>` | First available `GNUmakefile`, `makefile`, or `Makefile`. Includes double-colon rules such as `build::` and skips variable assignments such as `OUT :::= value`. |
 | `npm run <script>`, `npm run-script <script>`, `pnpm run <script>`, `bun run <script>`, `yarn run <script>` | `package.json` scripts |
+| `yarn workspace <name>`, `yarn workspace <name> run <script>` | Package names from the root and workspace manifests, then the selected package’s `scripts` |
 | `node --run <script>` | String entries in the first top-level `scripts` object of the nearest nonempty `package.json` |
 | `uv run <script>` | `pyproject.toml` `[project.scripts]` |
 | `deno task <name>` | `deno.json` or `deno.jsonc` tasks, plus `package.json` scripts |
 | `mise run <task>`, `mise r <task>` | `mise.toml` or `.mise.toml` `[tasks]`, plus executable file tasks in the default task directories (`mise-tasks/`, `.mise-tasks/`, `mise/tasks/`, `.mise/tasks/`, `.config/mise/tasks/`) |
 | `just <recipe>` | `justfile`, `Justfile`, or `.justfile` recipes (private recipes excluded) |
 | `task <name>` (Go Task) | `Taskfile.yml`/`.yaml`, including `.dist` variants (internal tasks excluded, including inherited `internal: true`) |
+
+`yarn workspace` searches upward for the nearest `package.json` with a `workspaces` declaration, stopping at the first directory with a `yarn.lock`. Both an array and `workspaces.packages` are supported. Use relative paths such as `tools/ui` or a single wildcard at the end such as `packages/*`. The search skips symlinks and omits duplicate package names. Exclusions, recursive patterns such as `**`, invalid manifests, or exceeding the search limits (2,048 traversal steps, 1 MiB per manifest, 8 MiB total) suppress workspace suggestions.
 
 For `node --run`, the search skips missing, permission-denied, and zero-byte files. A malformed file, a file larger than 1 MiB, or a package with no scripts stops the search. Typing `node` alone does not trigger a help lookup unless you register it for completion.
 
@@ -207,6 +210,7 @@ A task is recorded when you run a line that starts with a task command, and only
 - `make <target>` with a single target. `VAR=value` and options such as `-j8` are allowed, but lines that read another Makefile with `-C`, `-f`, `--directory`, `--file`, or `--makefile` are skipped.
 - `just <recipe>` and `task <name>`
 - `npm run <script>`, `npm run-script <script>`, `pnpm run <script>`, `bun run <script>`, `yarn run <script>`, and `uv run <script>`
+- `yarn workspace <name> run <script>` (counts are separate for each package and for plain `yarn run`)
 - `node --run <script>`
 - `deno task <name>`, `mise run <task>`, and `mise r <task>`
 

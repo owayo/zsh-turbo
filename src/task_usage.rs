@@ -149,6 +149,8 @@ pub fn record(line: &str, cwd: &Path, now: u64, path: &Path) -> io::Result<bool>
         },
         Err(error) => return Err(error),
     };
+    let key = project_tasks::usage_key(command);
+    let command = key.as_ref();
     add(&mut store.entries, dir, command, task, now);
     prune(&mut store.entries, now, |entry| {
         entry.dir == dir && entry.command == command && entry.task == task

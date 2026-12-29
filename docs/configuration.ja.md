@@ -171,18 +171,21 @@ Git LFS などの外部フィルターを使うファイルは、stat 情報が�
 
 ## プロジェクトのタスク補完
 
-カレントディレクトリのタスク定義ファイルを読みます。`node --run` のみ親ディレクトリも探します。
+カレントディレクトリのタスク定義ファイルを読みます。`node --run` と `yarn workspace` は親ディレクトリも探します。
 
 | コマンド | 定義ファイル |
 | --- | --- |
 | `make <target>` | `GNUmakefile`・`makefile`・`Makefile` のうち最初に見つかったもの。`build::` のような二重コロン規則を含め、`OUT :::= value` などの変数代入は除外 |
 | `npm run <script>`・`npm run-script <script>`・`pnpm run <script>`・`bun run <script>`・`yarn run <script>` | `package.json` の scripts |
+| `yarn workspace <name>`・`yarn workspace <name> run <script>` | ルートと各ワークスペースの `package.json` にある `name` と、選んだパッケージの `scripts` |
 | `node --run <script>` | 最も近い空でない `package.json` の直下で最初に現れる `scripts` のうち、値が文字列の項目 |
 | `uv run <script>` | `pyproject.toml` の `[project.scripts]` |
 | `deno task <name>` | `deno.json` または `deno.jsonc` の tasks と `package.json` の scripts |
 | `mise run <task>`・`mise r <task>` | `mise.toml` または `.mise.toml` の `[tasks]` と、既定のタスクディレクトリ（`mise-tasks/`・`.mise-tasks/`・`mise/tasks/`・`.mise/tasks/`・`.config/mise/tasks/`）内の実行可能ファイル |
 | `just <recipe>` | `justfile`・`Justfile`・`.justfile` のレシピ（非公開レシピは除外） |
 | `task <name>`（Go Task） | `Taskfile.yml`・`.yaml` と `.dist` 形式（継承した `internal: true` も含め、内部タスクは除外） |
+
+`yarn workspace` は最も近い `package.json` の `workspaces` 宣言を探します。途中で `yarn.lock` が見つかったら、そのディレクトリより上には進みません。配列と `workspaces.packages` に対応し、`tools/ui` などの相対パスと `packages/*` などの末尾 1 階層のワイルドカードを読みます。リンクはたどりません。除外指定や `**` を含む場合、定義を解析できない場合、探索上限（2,048 回の探索操作、定義ファイルは各 1 MiB、合計 8 MiB）を超えた場合は、ワークスペースの候補を出しません。重複するパッケージ名は候補から除きます。
 
 `node --run` はファイルがない場合、読み取り権限がない場合、0 バイトの場合に親を探します。ファイルが壊れている場合、1 MiB を超える場合、スクリプトがない場合はそこで探索を終えます。補完に明示的に登録しない限り、`node` の入力だけではヘルプを取得しません。
 
@@ -207,6 +210,7 @@ Makefile の行継続はつなげてからターゲットを読み取ります�
 - `make <ターゲット>`: ターゲットは 1 つだけです。`VAR=値` や `-j8` などのオプションは付けられますが、`-C`・`-f`・`--directory`・`--file`・`--makefile` で別の Makefile を読む行は除きます。
 - `just <recipe>`・`task <name>`
 - `npm run <script>`・`npm run-script <script>`・`pnpm run <script>`・`bun run <script>`・`yarn run <script>`・`uv run <script>`
+- `yarn workspace <name> run <script>`（通常の `yarn run` とは分け、パッケージごとに集計）
 - `node --run <script>`
 - `deno task <name>`・`mise run <task>`・`mise r <task>`
 

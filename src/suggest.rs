@@ -144,7 +144,11 @@ pub fn preferred_task(
     if tasks.len() < 2 {
         return None;
     }
-    let command = project_tasks::command_of(query);
+    let key = project_tasks::usage_key(project_tasks::command_of(query));
+    let command = key.as_ref();
+    if command == "yarn workspace" {
+        return None;
+    }
     let local = match (task_usage, std::env::current_dir()) {
         (Some(path), Ok(cwd)) => task_usage::usage(path, &cwd, command, task_usage::now()),
         _ => HashMap::new(),
@@ -164,14 +168,15 @@ pub fn preferred_task(
 /// 呼び出しの判定は利用記録と同じ規則 (`project_tasks::invocation`) を使う。
 fn task_calls(command: &str, text: &[u8]) -> HashMap<String, task_usage::HistoryUse> {
     let mut calls = HashMap::<String, task_usage::HistoryUse>::new();
+    let first = command.split_once(' ').map_or(command, |(first, _)| first);
     for (newest, line) in history_candidates_rev(text).enumerate() {
-        if !line.starts_with(command) {
+        if !line.starts_with(first) {
             continue;
         }
         let Some((called, name)) = project_tasks::invocation(line) else {
             continue;
         };
-        if called != command {
+        if project_tasks::usage_key(called) != command {
             continue;
         }
         calls

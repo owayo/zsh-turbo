@@ -4,6 +4,8 @@ use crate::small_file::read_project_text;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
+mod yarn;
+
 /// 入力欄の下の一覧に送るタスクの上限。入力中は候補の最大数の行まで表示し、残りは ↓ のメニューで選ぶ
 pub const LIST_LIMIT: usize = 256;
 
@@ -70,6 +72,7 @@ fn run_keywords(command: &str) -> Option<&'static [&'static str]> {
         "pnpm" | "bun" | "yarn" | "uv" => &["run"],
         "deno" => &["task"],
         "mise" => &["run", "r"],
+        _ if yarn::workspace(command).is_some_and(|name| !name.is_empty()) => &["run"],
         _ => return None,
     })
 }
@@ -92,7 +95,7 @@ fn task_names(command: &str, cwd: &Path) -> Option<Vec<String>> {
         "uv" => uv_scripts(cwd),
         "deno" => deno_tasks(cwd),
         "mise" => mise_tasks(cwd),
-        _ => return None,
+        _ => yarn::candidates(cwd, yarn::workspace(command)?).unwrap_or_default(),
     })
 }
 
@@ -101,11 +104,33 @@ pub fn defines(command: &str, name: &str, cwd: &Path) -> bool {
     task_names(command, cwd).is_some_and(|names| names.iter().any(|n| n == name))
 }
 
-/// 入力中の行のコマンド名 (最初の語)
+/// 補完と利用記録のキー。Yarn は同名スクリプトを混ぜないようにワークスペース名まで含める。
 pub fn command_of(query: &str) -> &str {
-    query
-        .split_once(is_blank)
-        .map_or(query, |(command, _)| command)
+    let command = query.split_once(is_blank).map_or(query, |(word, _)| word);
+    if command == "yarn"
+        && let Some(tail) = yarn::workspace(query)
+    {
+        let start = query.len() - tail.len();
+        if let Some((name, _)) = tail.split_once(is_blank)
+            && yarn::valid_name(name)
+        {
+            return &query[..start + name.len()];
+        }
+        return query[..start].trim_end_matches(is_blank);
+    }
+    command
+}
+
+/// 候補に挿入する空白は保ち、履歴と利用記録を照合するときだけ区切りをそろえる。
+pub fn usage_key(command: &str) -> std::borrow::Cow<'_, str> {
+    if command.contains("  ") {
+        return command
+            .split_ascii_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .into();
+    }
+    command.into()
 }
 
 /// 実行した行が単純なタスクの呼び出しなら (コマンド名, タスク名) を返す。
@@ -119,8 +144,11 @@ pub fn invocation(line: &str) -> Option<(&str, &str)> {
     if line.contains(SYNTAX) || line.chars().any(char::is_control) {
         return None;
     }
-    let mut words = line.split(' ').filter(|word| !word.is_empty());
-    let command = words.next()?;
+    let line = line.trim_start_matches(' ');
+    let command = command_of(line);
+    let mut words = line[command.len()..]
+        .split(' ')
+        .filter(|word| !word.is_empty());
     let name = if command == "make" {
         let mut target = None;
         for word in words {
@@ -174,9 +202,9 @@ fn list_in(query: &str, cwd: &Path, max: usize, include_exact: bool) -> TaskList
     if max == 0 || query.chars().any(char::is_control) {
         return TaskList::default();
     }
-    let (command, rest) = query.split_once(is_blank).unwrap_or((query, ""));
-    let rest = rest.trim_start_matches(is_blank);
-    let (head, prefix) = if takes_task_directly(command) {
+    let command = command_of(query);
+    let rest = query[command.len()..].trim_start_matches(is_blank);
+    let (head, prefix) = if takes_task_directly(command) || yarn::workspace(command) == Some("") {
         let head = if query == command {
             format!("{command} ")
         } else {

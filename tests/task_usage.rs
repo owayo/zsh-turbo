@@ -79,6 +79,46 @@ fn parse(response: &str) -> (Option<&str>, Option<&str>, Vec<&str>) {
 }
 
 #[test]
+fn yarnの履歴と利用記録はワークスペース間で混ぜない() {
+    let tmp = setup("", "yarn  workspace  @demo/ui run test\n");
+    let root = tmp.path();
+    let project = root.join("project");
+    std::fs::write(
+        project.join("package.json"),
+        r#"{"workspaces":["apps/*"],"scripts":{"build":"true","test":"true"}}"#,
+    )
+    .unwrap();
+    for name in ["ui", "api"] {
+        let dir = project.join("apps").join(name);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("package.json"),
+            format!(r#"{{"name":"@demo/{name}","scripts":{{"build":"true","test":"true"}}}}"#),
+        )
+        .unwrap();
+    }
+    let ui = "yarn workspace @demo/ui run";
+    let api = "yarn workspace @demo/api run";
+    for line in [
+        "yarn workspace @demo/ui",
+        "yarn workspace @demo/ui run missing",
+        "yarn workspace @demo/ui run test --cwd other",
+        "yarn workspace @demo/other run test",
+    ] {
+        record(root, line);
+    }
+    assert!(store(root).is_empty());
+    assert_eq!(parse(&ui_list(root, ui)).1, Some("2"));
+    assert_eq!(parse(&ui_list(root, api)).1, Some("1"));
+    record(root, "yarn  workspace @demo/api run test");
+    assert_eq!(
+        suggest(root, api).trim_end(),
+        "yarn workspace @demo/api run test"
+    );
+    assert_eq!(suggest(root, "yarn run").trim_end(), "yarn run build");
+}
+
+#[test]
 fn nodeの親パッケージのタスクを実行場所の利用記録と履歴で選ぶ() {
     let tmp = setup("", "node --run test -- --watch\n");
     let root = tmp.path();
