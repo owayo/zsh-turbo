@@ -380,22 +380,22 @@ function _zsh_turbo_list_request() {
     REPLY=$fd
 }
 
-# 応答を終端行 `end` か EOF まで読み、1 行ずつ reply に入れる。
+# 一覧は終端行 `end`、ハイライトは EOF まで読み、1 行ずつ reply に入れる。
 # read は pipe から 1 バイトずつ読むため、100KB 規模の一覧で 100ms を超える。
 function _zsh_turbo_read_response() {
     emulate -L zsh
-    local fd="$1" data="" chunk line
+    local fd="$1" kind="${2:-list}" data="" chunk line
     reply=()
     if (( ${+builtins[sysread]} )); then
         while sysread -i "$fd" -s 65536 chunk 2>/dev/null; do
             data+="$chunk"
-            [[ "$data" == end$'\n' || "$data" == *$'\n'end$'\n' ]] && break
+            [[ $kind == list && ( "$data" == end$'\n' || "$data" == *$'\n'end$'\n' ) ]] && break
         done
         reply=("${(@f)data}")
     else
         while IFS= read -r -u "$fd" line 2>/dev/null; do
             reply+=("$line")
-            [[ "$line" == end ]] && break
+            [[ $kind == list && "$line" == end ]] && break
         done
     fi
 }
@@ -1207,12 +1207,8 @@ function _zsh_turbo_highlight() {
 function _zsh_turbo_highlight_callback() {
     emulate -L zsh
     local fd="$1"
-    local -a new_highlights
-    local line
-
-    while IFS= read -r -u "$fd" line 2>/dev/null; do
-        [[ -n "$line" ]] && new_highlights+=("$line")
-    done
+    local -a reply
+    _zsh_turbo_read_response "$fd" highlight
 
     _zsh_turbo_close_async_fd "$fd"
     _ZSH_TURBO_HIGHLIGHT_FD=0
@@ -1231,7 +1227,7 @@ function _zsh_turbo_highlight_callback() {
             suggest_hl+=("$entry")
         fi
     done
-    region_highlight=("${new_highlights[@]}" "${suggest_hl[@]}")
+    region_highlight=("${(@)reply:#}" "${suggest_hl[@]}")
     zle -R
 }
 zle -N _zsh_turbo_highlight_callback

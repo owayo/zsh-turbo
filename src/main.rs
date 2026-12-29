@@ -916,6 +916,44 @@ _zsh_turbo_suggestion_step ' "space name/child"'
     }
 
     #[test]
+    fn init_script_ハイライトを一括受信し空の応答と古い応答を区別する() {
+        let tmp = tempfile::tempdir().unwrap();
+        let script = r#"
+source "$1"
+function zle() { :; }
+BUFFER='echo'
+_ZSH_TURBO_HIGHLIGHT_BUFFER=$BUFFER
+region_highlight=('0 4 old' '4 8 fg=8')
+if (( ${+builtins[sysread]} )); then
+    function read() { return 1; }
+    exec {fd}< <(repeat 5000 print -r -- '0 4 fg=green,bold'; print -r -- '1 3 fg=red')
+    _zsh_turbo_highlight_callback "$fd"
+    (( $#region_highlight == 5002 )) || exit 1
+    [[ $region_highlight[1] == '0 4 fg=green,bold' && $region_highlight[-2] == '1 3 fg=red' ]] || exit 2
+    exec {fd}< <(print)
+    _zsh_turbo_highlight_callback "$fd"
+    [[ $#region_highlight == 1 && $region_highlight[1] == '4 8 fg=8' ]] || exit 3
+    unfunction read
+    disable sysread
+fi
+exec {fd}< <(print -r -- '0 4 fg=green')
+_zsh_turbo_highlight_callback "$fd"
+_ZSH_TURBO_HIGHLIGHT_BUFFER='old'
+exec {fd}< <(print -r -- '0 3 fg=red')
+_zsh_turbo_highlight_callback "$fd"
+[[ $#region_highlight == 2 && $region_highlight[1] == '0 4 fg=green' && $region_highlight[2] == '4 8 fg=8' ]]
+"#;
+        let output = std::process::Command::new("zsh")
+            .args(["-dfc", script, "zsh", "shell/init.zsh"])
+            .env("ZDOTDIR", tmp.path())
+            .env("XDG_STATE_HOME", tmp.path())
+            .env("HISTFILE", tmp.path().join("history"))
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+    }
+
+    #[test]
     fn init_script_一覧の応答を解釈して見出しと表示行数を反映する() {
         let tmp = tempfile::tempdir().unwrap();
         let init_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("shell/init.zsh");
