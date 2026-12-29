@@ -149,7 +149,7 @@ fn prepare(buffer: &str, limit: usize, env: &Env) -> Option<Request> {
 impl Request {
     /// 候補を採用しても、入力済みの表記の後ろに空白が付くだけか
     fn adds_only_space(&self, name: &str) -> bool {
-        if self.quote != Quote::None {
+        if self.quote != Quote::None || name.len() > self.raw_base.len() {
             return false;
         }
         let mut escaped = String::new();
@@ -167,6 +167,7 @@ impl Request {
         let base = nfc(&self.base);
         let folded_base = fold(&base);
         let mut found = Vec::new();
+        let mut total = 0;
         let mut complete = true;
         for (index, entry) in entries.enumerate() {
             if index == max_entries || started.elapsed() > budget {
@@ -186,12 +187,24 @@ impl Request {
             {
                 continue;
             }
-            // macOS のファイル名は NFD が多く、IME の入力は NFC のため正規化して照合する
-            let normalized = nfc(&name);
-            let folded = fold(&normalized);
-            if !folded.starts_with(&folded_base) {
-                continue;
-            }
+            let (normalized, folded) = if name.is_ascii() {
+                // 不一致なら名前全体のコピーと小文字化を省く。
+                if !name
+                    .get(..folded_base.len())
+                    .is_some_and(|head| head.eq_ignore_ascii_case(&folded_base))
+                {
+                    continue;
+                }
+                (name.clone(), name.to_ascii_lowercase())
+            } else {
+                // macOS のファイル名は NFD が多く、IME の入力は NFC のため正規化して照合する
+                let normalized = nfc(&name);
+                let folded = fold(&normalized);
+                if !folded.starts_with(&folded_base) {
+                    continue;
+                }
+                (normalized, folded)
+            };
             let directory = is_directory(&entry);
             // 挿入しても末尾に空白を足すだけの完全一致は出さない。開いたクォートを閉じる、
             // ディスク上の表記 (NFD など) へ直す候補は残す
@@ -201,6 +214,7 @@ impl Request {
             {
                 continue;
             }
+            total += 1;
             found.push(Found {
                 exact: normalized.starts_with(&base),
                 directory,
@@ -208,15 +222,16 @@ impl Request {
                 normalized,
                 name,
             });
+            // 全件を数えつつ、上限の 2 倍たまるたびに上位だけを残す。
+            if found.len() == self.limit.saturating_mul(2) {
+                found.select_nth_unstable_by(self.limit, Found::order);
+                found.truncate(self.limit);
+            }
         }
-        let total = found.len();
-        if total > self.limit {
-            found.select_nth_unstable_by(self.limit, Found::order);
-            found.truncate(self.limit);
-        }
-        found.sort_by(Found::order);
+        found.sort_unstable_by(Found::order);
         let candidates = found
             .into_iter()
+            .take(self.limit)
             .map(|found| self.candidate(found))
             .collect();
         Some(PathListing {
@@ -1542,6 +1557,31 @@ mod tests {
                 3,
                 "{head}"
             );
+        }
+    }
+
+    #[test]
+    fn 走査中に候補を絞っても全件を並べた先頭と総数が一致する() {
+        let tmp = tempfile::tempdir().unwrap();
+        let env = Env {
+            cwd: tmp.path(),
+            home: None,
+            var: &no_var,
+        };
+        for name in ["abc", "a", "A0", "a b", "aパ", "aY", "aa", "Axx", "a2", "b"] {
+            touch(&tmp.path().join(name));
+        }
+        for name in ["az", "Ad"] {
+            fs::create_dir(tmp.path().join(name)).unwrap();
+        }
+        let full = list_with("ls ./a", usize::MAX, &env).unwrap();
+        assert_eq!(full.total, 10);
+        assert_eq!(full.candidates[0].label, "az/");
+        for limit in 1..=full.total {
+            let listing = list_with("ls ./a", limit, &env).unwrap();
+            assert!(listing.complete);
+            assert_eq!(listing.total, full.total);
+            assert_eq!(listing.candidates, full.candidates[..limit]);
         }
     }
 

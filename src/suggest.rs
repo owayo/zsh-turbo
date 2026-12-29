@@ -211,13 +211,15 @@ fn ranked_candidates(query: &str, text: &[u8], strategy: &Strategy, max: usize) 
         return Vec::new();
     }
     let mut matches = HashMap::<&str, ((u8, usize), usize, usize)>::new();
+    let mut prefix_count = 0;
     let query_chars = query.chars().count();
     for (recency, cmd) in history_candidates_rev(text).enumerate() {
         if cmd.is_empty() || cmd == query {
             continue;
         }
         let prefix = cmd.starts_with(query);
-        if !prefix && matches!(strategy, Strategy::Prefix) {
+        // 前方一致だけで枠が埋まっても、頻度で順位が変わるので最後まで数える。
+        if !prefix && (matches!(strategy, Strategy::Prefix) || prefix_count >= max) {
             continue;
         }
         let slot = match matches.entry(cmd) {
@@ -239,6 +241,9 @@ fn ranked_candidates(query: &str, text: &[u8], strategy: &Strategy, max: usize) 
         };
         if cmd.chars().any(char::is_control) {
             continue;
+        }
+        if prefix {
+            prefix_count += 1;
         }
         slot.insert((quality, 1, recency));
     }
@@ -1140,6 +1145,22 @@ mod ranking_tests {
         assert_eq!(
             get_completions("cat ", file, 10),
             ["cat �.txt", "cat valid"]
+        );
+    }
+
+    #[test]
+    fn 前方一致の枠は重複と除外対象を数えず古い高頻度の行も調べる() {
+        let history =
+            b"git old\ngit old\ngit old\necho git\ng-i-t\ngit new\ngit new\ngit\ngit bad\t\n";
+        for strategy in [Strategy::Substring, Strategy::Fuzzy] {
+            let top = |max| ranked_candidates("git", history, &strategy, max);
+            assert_eq!(top(1), ["git old"]);
+            assert_eq!(top(2), ["git old", "git new"]);
+            assert_eq!(top(3), ["git old", "git new", "echo git"]);
+        }
+        assert_eq!(
+            ranked_candidates("git", history, &Strategy::Fuzzy, 4),
+            ["git old", "git new", "echo git", "g-i-t"]
         );
     }
 
