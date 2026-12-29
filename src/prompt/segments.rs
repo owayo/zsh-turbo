@@ -215,7 +215,7 @@ fn segment_dir(config: &Config, icons: &Icons) -> Segment {
 fn segment_git(config: &Config, icons: &Icons) -> Option<Segment> {
     // `git status` 1 回でブランチ・追跡情報・ファイル状態をまとめて取得する。
     // タイムアウトで強制終了しても `.git/index.lock` が残らないよう、index の任意の更新をさせない。
-    let status = super::git::status()?;
+    let status = super::git::status(config.prompt.git.show_status)?;
     let mut lines = status.lines();
 
     // ブランチ行の形式: "## branch...origin/branch [ahead N, behind M]"

@@ -169,6 +169,8 @@ In `zsh-turbo configure`, use **Style → Rainbow palette** to choose from 14 pa
 
 Set `truncation_length = 0` under `[prompt.dir]` to show every directory level. The default is three. The Git segment preserves full-width spaces in branch names.
 
+Set `show_status = false` under `[prompt.git]` to skip the untracked file scan and omit file changes from Git's output. This keeps the branch name visible even in repositories with many build artifacts.
+
 ## Key Bindings
 
 | Key         | Action                  |
