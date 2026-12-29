@@ -2,7 +2,8 @@ use std::io::Read as _;
 #[cfg(unix)]
 use std::os::unix::process::CommandExt as _;
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 const CMD_TIMEOUT: Duration = Duration::from_millis(500);
@@ -94,53 +95,21 @@ fn run_cmd_core(
     let stderr_pipe = child.stderr.take()?;
 
     // 別スレッドで pipe を空にし続け、子プロセスのブロックを防ぐ。
-    let stdout_thread = std::thread::spawn(move || {
-        let mut buf = Vec::new();
-        let mut h = stdout_pipe.take(4 * 1024 * 1024 + 1);
-        let _ = h.read_to_end(&mut buf);
-        buf
-    });
-    let stderr_thread = std::thread::spawn(move || {
-        let mut buf = Vec::new();
-        let mut h = stderr_pipe.take(4 * 1024 * 1024 + 1);
-        let _ = h.read_to_end(&mut buf);
-        buf
-    });
+    let (done, completions) = mpsc::channel();
+    let stdout_done = done.clone();
+    let stdout_thread = std::thread::spawn(move || read_pipe(stdout_pipe, stdout_done));
+    let stderr_thread = std::thread::spawn(move || read_pipe(stderr_pipe, done));
 
-    let start = Instant::now();
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) if start.elapsed() < timeout => {
-                std::thread::sleep(Duration::from_millis(10));
-            }
-            Ok(None) | Err(_) => {
-                terminate_command(&mut child);
-                // 別グループへ移った子孫が pipe を保持していても、読み取りの終了は待たない。
-                return None;
-            }
-        }
+    let Some(status) = wait_for_output(&mut child, completions, timeout, require_success) else {
+        // 別グループへ移った子孫が pipe を保持していても、読み取りの終了は待たない。
+        terminate_command(&mut child);
+        return None;
     };
-
-    if require_success && !status.success() {
-        terminate_command(&mut child);
-        return None;
-    }
-
-    while (!stdout_thread.is_finished() || !stderr_thread.is_finished())
-        && start.elapsed() < timeout
-    {
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    if !stdout_thread.is_finished() || !stderr_thread.is_finished() {
-        terminate_command(&mut child);
-        return None;
-    }
 
     let stdout_buf = stdout_thread.join().unwrap_or_default();
     let stderr_buf = stderr_thread.join().unwrap_or_default();
 
-    if stdout_buf.len() > 4 * 1024 * 1024 || stderr_buf.len() > 4 * 1024 * 1024 {
+    if stdout_buf.len() > OUTPUT_LIMIT || stderr_buf.len() > OUTPUT_LIMIT {
         return None;
     }
     Some(std::process::Output {
@@ -148,6 +117,52 @@ fn run_cmd_core(
         stdout: stdout_buf,
         stderr: stderr_buf,
     })
+}
+
+const OUTPUT_LIMIT: usize = 4 * 1024 * 1024;
+
+fn read_pipe(pipe: impl std::io::Read, done: mpsc::Sender<()>) -> Vec<u8> {
+    let mut buf = Vec::new();
+    let _ = pipe.take(OUTPUT_LIMIT as u64 + 1).read_to_end(&mut buf);
+    let _ = done.send(());
+    buf
+}
+
+fn wait_for_output(
+    child: &mut Child,
+    completions: mpsc::Receiver<()>,
+    timeout: Duration,
+    require_success: bool,
+) -> Option<ExitStatus> {
+    let start = Instant::now();
+    let remaining = || timeout.checked_sub(start.elapsed());
+    let mut pending = 2;
+    let mut delay = Duration::from_micros(250);
+    let poll = Duration::from_millis(10);
+    let status = loop {
+        if let Some(status) = child.try_wait().ok()? {
+            break status;
+        }
+        if pending == 0 {
+            // 出力を先に閉じるコマンドでは、終了確認の間隔を徐々に広げる。
+            std::thread::sleep(delay.min(remaining()?));
+            delay = (delay * 2).min(poll);
+            continue;
+        }
+        // 通常は EOF ですぐ起きる。子孫がパイプを保持していても親の失敗を検出する。
+        match completions.recv_timeout(poll.min(remaining()?)) {
+            Ok(()) => pending -= 1,
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            Err(mpsc::RecvTimeoutError::Disconnected) => return None,
+        }
+    };
+    if require_success && !status.success() {
+        return None;
+    }
+    for _ in 0..pending {
+        completions.recv_timeout(remaining()?).ok()?;
+    }
+    Some(status)
 }
 
 fn terminate_command(child: &mut Child) {
@@ -527,6 +542,25 @@ mod tests {
     }
 
     // ── run_cmd 追加テスト ──────────────────────────────────────
+
+    #[test]
+    fn 両方の出力を先に閉じても終了コードと期限を確認する() {
+        let script = "printf ok; exec 1>&- 2>&-; sleep 0.02; exit 1";
+        assert_eq!(run_cmd_stdout("sh", &["-c", script]), None);
+        assert_eq!(
+            run_cmd_any_status("sh", &["-c", script], &[], CMD_TIMEOUT).as_deref(),
+            Some("ok")
+        );
+        assert_eq!(
+            run_cmd_inner(
+                "sh",
+                &["-c", "printf ok; exec 1>&- 2>&-; sleep 5"],
+                false,
+                Duration::from_millis(100),
+            ),
+            None
+        );
+    }
 
     #[test]
     fn run_cmd_timeout_returns_none() {
