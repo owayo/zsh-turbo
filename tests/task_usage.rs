@@ -79,6 +79,58 @@ fn parse(response: &str) -> (Option<&str>, Option<&str>, Vec<&str>) {
 }
 
 #[test]
+fn yarnのスクリプト引数だけ選択したワークスペースからパスを補完する() {
+    let tmp = setup("", "");
+    let root = tmp.path();
+    let project = root.join("project");
+    let ui = project.join("apps/ui kit");
+    std::fs::create_dir_all(ui.join("src")).unwrap();
+    std::fs::create_dir(project.join("src")).unwrap();
+    std::fs::write(project.join("package.json"), r#"{"workspaces":["apps/*"]}"#).unwrap();
+    let manifest = r#"{"name":"@demo/ui","scripts":{"build:ui":"true"}}"#;
+    std::fs::write(ui.join("package.json"), manifest).unwrap();
+    std::fs::write(ui.join("src/ui file"), "").unwrap();
+    std::fs::write(project.join("src/root"), "").unwrap();
+
+    let run = "yarn  workspace @demo/ui  run build:ui";
+    for (input, expected) in [
+        ("src/", "src/ui\\ file "),
+        ("--file=\"src/u", "--file=\"src/ui file\" "),
+        ("'a;b' src/", "'a;b' src/ui\\ file "),
+        (">src/", ">src/root "),
+        ("2>log src/", "2>log src/ui\\ file "),
+        ("&& cat src/", "&& cat src/root "),
+        ("| cat src/", "| cat src/root "),
+    ] {
+        let response = ui_list(root, &format!("{run} {input}"));
+        assert_eq!(
+            parse(&response).2,
+            [format!("{run} {expected}")],
+            "{response}"
+        );
+    }
+    let chained = format!("echo 前 && {run} src/");
+    assert_eq!(
+        parse(&ui_list(root, &chained)).2,
+        [format!("{chained}ui\\ file ")]
+    );
+    let absolute = format!("{run} \"{}/src/", project.display());
+    assert_eq!(
+        parse(&ui_list(root, &absolute)).2,
+        [format!("{absolute}root\" ")]
+    );
+    for input in [
+        "yarn workspace missing run build src/",
+        "yarn workspace @demo/ui run other src/",
+    ] {
+        assert!(parse(&ui_list(root, input)).2.is_empty(), "{input}");
+    }
+    std::fs::create_dir(project.join("apps/other")).unwrap();
+    std::fs::write(project.join("apps/other/package.json"), manifest).unwrap();
+    assert!(parse(&ui_list(root, &format!("{run} src/"))).2.is_empty());
+}
+
+#[test]
 fn yarnの履歴と利用記録はワークスペース間で混ぜない() {
     let tmp = setup("", "yarn  workspace  @demo/ui run test\n");
     let root = tmp.path();

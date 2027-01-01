@@ -70,7 +70,10 @@ struct Env<'a> {
 
 /// 走査するディレクトリと候補の組み立て方
 struct Request {
+    cwd: PathBuf,
     dir: PathBuf,
+    /// 引数を補完するときだけ、末尾のコマンドの開始位置を保持する。
+    argument_start: Option<usize>,
     /// 最後の `/` までの BUFFER (元の表記のまま残す)
     head: String,
     /// 照合する basename
@@ -91,7 +94,7 @@ fn prepare(buffer: &str, limit: usize, env: &Env) -> Option<Request> {
     if limit == 0 || buffer.chars().any(char::is_control) {
         return None;
     }
-    let (word, command) = last_word(buffer)?;
+    let (word, position) = last_word(buffer)?;
     if word.unsupported {
         return None;
     }
@@ -135,18 +138,30 @@ fn prepare(buffer: &str, limit: usize, env: &Env) -> Option<Request> {
         return None;
     };
     Some(Request {
-        dir: env.cwd.join(dir_path),
+        cwd: env.cwd.to_owned(),
+        dir: dir_path.into(),
+        argument_start: (!position.command && position.redirect.is_none())
+            .then_some(position.command_start),
         head: buffer[..*end].to_owned(),
         base,
         raw_base: buffer[*end..].to_owned(),
         quote: *quote,
-        executables: command && start == 0,
+        executables: position.is_command() && start == 0,
         include_exact: false,
         limit,
     })
 }
 
 impl Request {
+    fn directory(&self) -> Option<PathBuf> {
+        if self.dir.is_relative()
+            && let Some(start) = self.argument_start
+        {
+            return crate::project_tasks::argument_path(&self.cwd, &self.head[start..], &self.dir);
+        }
+        Some(self.cwd.join(&self.dir))
+    }
+
     /// 候補を採用しても、入力済みの表記の後ろに空白が付くだけか
     fn adds_only_space(&self, name: &str) -> bool {
         if self.quote != Quote::None || name.len() > self.raw_base.len() {
@@ -163,7 +178,7 @@ impl Request {
 
     fn scan_with(&self, max_entries: usize, budget: Duration) -> Option<PathListing> {
         let started = Instant::now();
-        let entries = fs::read_dir(&self.dir).ok()?;
+        let entries = fs::read_dir(self.directory()?).ok()?;
         let base = nfc(&self.base);
         let folded_base = fold(&base);
         let mut found = Vec::new();
@@ -419,6 +434,7 @@ impl Text {
 /// 次の語がコマンド位置かを追跡する
 struct Position {
     command: bool,
+    command_start: usize,
     /// 直前の語がプレフィックスコマンド
     after_prefix: bool,
     /// リダイレクト先の語を読み終えたら戻す状態
@@ -456,6 +472,7 @@ impl Position {
             matches!(c, Some('<' | '>')) || (c == Some('&') && text.get(i + 1) == Some('>'));
         if !redirect {
             self.command = c != Some(')');
+            self.command_start = text.offset(i + 1);
             self.after_prefix = false;
             self.redirect = None;
             return i + 1;
@@ -476,11 +493,12 @@ impl Position {
     }
 }
 
-/// BUFFER の末尾で終わる最後の語と、それがコマンド位置にあるかを返す
-fn last_word(buffer: &str) -> Option<(Word, bool)> {
+/// BUFFER の末尾で終わる最後の語と、その語を読む直前の状態を返す
+fn last_word(buffer: &str) -> Option<(Word, Position)> {
     let text = Text::new(buffer);
     let mut position = Position {
         command: true,
+        command_start: 0,
         after_prefix: false,
         redirect: None,
         array: None,
@@ -583,8 +601,7 @@ fn last_word(buffer: &str) -> Option<(Word, bool)> {
             },
         }
     }
-    let command = position.is_command();
-    word.map(|word| (word, command))
+    word.map(|word| (word, position))
 }
 
 /// `i` 文字目の `$` から始まる展開を読み、次の位置を返す。閉じていないコマンド置換と、
@@ -1075,7 +1092,10 @@ mod tests {
                     // 挿入した語を自前の字句解析に戻すと同じ名前になる
                     let typed = candidate.buffer.strip_suffix(&format!("{close} ")).unwrap();
                     let request = prepare(typed, 256, &env).unwrap();
-                    assert_eq!((request.dir, request.base.as_str()), (qt.clone(), name));
+                    assert_eq!(
+                        (request.directory().unwrap(), request.base.as_str()),
+                        (qt.clone(), name)
+                    );
                     lines.push(candidate.buffer.clone());
                     expected.push(format!("1:qt/{name}"));
                 }
