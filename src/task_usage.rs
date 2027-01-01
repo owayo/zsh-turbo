@@ -4,12 +4,11 @@
 
 use crate::{
     project_tasks,
-    state::{create_private_dir, private_options, write_atomic},
+    state::{create_private_dir, private_options, read_regular, write_atomic},
 };
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::ffi::OsString;
-use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -91,7 +90,7 @@ fn decayed(score: f64, used: u64, now: u64) -> f64 {
 }
 
 fn load(path: &Path) -> Option<Store> {
-    let store: Store = serde_json::from_slice(&fs::read(path).ok()?).ok()?;
+    let store: Store = serde_json::from_slice(&read_regular(path).ok()?).ok()?;
     (store.version == VERSION).then_some(store)
 }
 
@@ -138,7 +137,7 @@ pub fn record(line: &str, cwd: &Path, now: u64, path: &Path) -> io::Result<bool>
         .truncate(false)
         .open(path.with_extension("lock"))?;
     lock.lock()?;
-    let mut store = match fs::read(path) {
+    let mut store = match read_regular(path) {
         Ok(bytes) => match serde_json::from_slice::<Store>(&bytes) {
             Ok(store) if store.version == VERSION => store,
             _ => return Ok(false),
@@ -240,6 +239,7 @@ pub fn preferred<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     const DAY: u64 = 24 * 60 * 60;
     const NOW: u64 = 1_800_000_000;

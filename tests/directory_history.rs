@@ -44,6 +44,78 @@ fn output(command: &mut Command) -> String {
 }
 
 #[test]
+#[cfg(unix)]
+fn 名前付きパイプの書き手を待たず通常ファイルへのリンクは検索する() {
+    use std::os::unix::fs::symlink;
+    use std::time::{Duration, Instant};
+
+    let tmp = setup();
+    let root = tmp.path();
+    let fifo = root.join("pipe");
+    assert!(
+        Command::new("mkfifo")
+            .arg(&fifo)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let link = root.join("link");
+    symlink(root.join("history"), &link).unwrap();
+    for name in ["suggest", "complete"] {
+        let search = |path: &Path| {
+            let mut cmd = cli(root, "app");
+            cmd.args([name, "--history-file"])
+                .arg(path)
+                .args(["--", "pn"]);
+            cmd
+        };
+        assert_eq!(output(&mut search(&link)).trim_end(), "pnpm tauri:build");
+        let mut child = search(&fifo).stdout(Stdio::piped()).spawn().unwrap();
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while child.try_wait().unwrap().is_none() {
+            if Instant::now() >= deadline {
+                let _ = child.kill();
+                let _ = child.wait();
+                panic!("{name} が FIFO で停止した");
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let result = child.wait_with_output().unwrap();
+        assert!(
+            result.status.success() && result.stdout.is_empty(),
+            "{result:?}"
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn 履歴と利用記録の保存先がデバイスへのリンクなら置換しない() {
+    use std::fs;
+    use std::os::unix::fs::symlink;
+
+    let tmp = setup();
+    let root = tmp.path();
+    fs::write(root.join("app/Makefile"), "build:\n").unwrap();
+    record(root, "app", "make build");
+    let state = root.join("state/zsh-turbo");
+    let history = fs::read_dir(state.join("directory-history"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|path| path.extension().is_some_and(|ext| ext == "history"))
+        .unwrap();
+    let files = [history, state.join("task-usage.json")];
+    for path in &files {
+        fs::remove_file(path).unwrap();
+        symlink("/dev/null", path).unwrap();
+    }
+    record(root, "app", "make build");
+    for path in files {
+        assert_eq!(fs::read_link(path).unwrap(), Path::new("/dev/null"));
+    }
+}
+
+#[test]
 fn 候補とghostと履歴メニューは現在のディレクトリだけを検索する() {
     let tmp = setup();
     let root = tmp.path();
