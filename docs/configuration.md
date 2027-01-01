@@ -187,6 +187,8 @@ Task definitions come from the current directory. `node --run` and `yarn workspa
 
 `yarn workspace` searches upward for the nearest `package.json` with a `workspaces` declaration, stopping at the first directory with a `yarn.lock`. Both an array and `workspaces.packages` are supported. Use relative paths such as `tools/ui` or a single wildcard at the end such as `packages/*`. The search skips symlinks and omits duplicate package names. Exclusions, recursive patterns such as `**`, invalid manifests, or exceeding the search limits (2,048 traversal steps, 1 MiB per manifest, 8 MiB total) suppress workspace suggestions.
 
+For `yarn workspace <name> run <script> ./`, the inline file list resolves relative paths from the selected package. If the package name is ambiguous or the script is absent from its manifest, the list stays hidden. Redirection targets such as `>logs/` still use the shell’s working directory.
+
 For `node --run`, the search skips missing, permission-denied, and zero-byte files. A malformed file, a file larger than 1 MiB, or a package with no scripts stops the search. Typing `node` alone does not trigger a help lookup unless you register it for completion.
 
 Makefile continuations are joined before extracting targets. A name containing escaped spaces or full-width spaces is skipped as a whole. Other targets on the same line remain available. Deno definitions support comments, trailing commas, and object-form tasks in both `deno.json` and `deno.jsonc`. Mise file tasks use names without the final extension (`mise-tasks/build.sh` becomes `mise run build`). A leading UTF-8 BOM is accepted in task definition files. Names beginning with `-` are excluded because task runners interpret them as options.

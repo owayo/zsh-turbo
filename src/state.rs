@@ -5,6 +5,14 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+/// FIFO は開くだけで書き手を待つ。通常ファイルへのリンクは履歴として読める。
+pub fn read_regular(path: &Path) -> io::Result<Vec<u8>> {
+    if !fs::metadata(path)?.is_file() {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    fs::read(path)
+}
+
 pub fn private_options() -> OpenOptions {
     let mut options = OpenOptions::new();
     options.write(true);

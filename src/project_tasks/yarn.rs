@@ -110,8 +110,11 @@ impl Budget {
     }
 }
 
-/// 空の `selected` では名前の一覧、それ以外では完全一致したパッケージのスクリプトだけを返す。
-pub(super) fn candidates(cwd: &Path, selected: &str) -> Option<Vec<String>> {
+/// パッケージ名の列挙と実行先の解決で、探索範囲と上限をそろえる。
+fn visit_packages(
+    cwd: &Path,
+    mut visit: impl FnMut(&Path, &str, &Value) -> Option<()>,
+) -> Option<()> {
     let mut budget = Budget {
         entries: 2048,
         bytes: 8 * 1024 * 1024,
@@ -129,39 +132,57 @@ pub(super) fn candidates(cwd: &Path, selected: &str) -> Option<Vec<String>> {
             .unwrap_or(definition)
             .as_array()?;
         let dirs = budget.directories(root, patterns)?;
-        let mut unique = BTreeMap::new();
-        let mut scripts = None;
-        let documents =
-            std::iter::once(Some(manifest)).chain(dirs.iter().map(|dir| budget.manifest(dir)));
-        for doc in documents {
+        let documents = std::iter::once((root, Some(manifest)))
+            .chain(dirs.iter().map(|dir| (dir.as_path(), budget.manifest(dir))));
+        for (dir, doc) in documents {
             let doc = doc?;
-            let Some(name) = doc["name"].as_str().filter(|s| valid_name(s)) else {
-                continue;
-            };
-            if selected.is_empty() {
-                unique
-                    .entry(name.to_owned())
-                    .and_modify(|v| *v = false)
-                    .or_insert(true);
-            } else if name == selected {
-                if scripts.is_some() {
-                    return None;
-                }
-                scripts = Some(script_names(&doc["scripts"], false));
+            if let Some(name) = doc["name"].as_str().filter(|s| valid_name(s)) {
+                visit(dir, name, &doc["scripts"])?;
             }
         }
-        return if selected.is_empty() {
-            Some(
-                unique
-                    .into_iter()
-                    .filter_map(|(name, once)| once.then_some(name))
-                    .collect(),
-            )
-        } else {
-            scripts
-        };
+        return Some(());
     }
     None
+}
+
+fn selected_package<T>(cwd: &Path, selected: &str, take: impl Fn(&Path, &Value) -> T) -> Option<T> {
+    let mut result = None;
+    visit_packages(cwd, |dir, name, scripts| {
+        if name == selected {
+            if result.is_some() {
+                return None;
+            }
+            result = Some(take(dir, scripts));
+        }
+        Some(())
+    })?;
+    result
+}
+
+pub(super) fn candidates(cwd: &Path, selected: &str) -> Option<Vec<String>> {
+    if !selected.is_empty() {
+        return selected_package(cwd, selected, |_, scripts| script_names(scripts, false));
+    }
+    let mut unique = BTreeMap::new();
+    visit_packages(cwd, |_, name, _| {
+        unique
+            .entry(name.to_owned())
+            .and_modify(|v| *v = false)
+            .or_insert(true);
+        Some(())
+    })?;
+    Some(
+        unique
+            .into_iter()
+            .filter_map(|(name, once)| once.then_some(name))
+            .collect(),
+    )
+}
+
+pub(super) fn script_directory(cwd: &Path, selected: &str, script: &str) -> Option<PathBuf> {
+    selected_package(cwd, selected, |dir, scripts| {
+        scripts.get(script)?.as_str().map(|_| dir.to_owned())
+    })?
 }
 
 #[cfg(test)]

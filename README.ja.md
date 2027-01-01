@@ -197,7 +197,7 @@ eval "$(zsh-turbo init)"
 
 シェルの記録は履歴保存の無効化と `HISTORY_IGNORE` に従います。`zshaddhistory` フックがある場合は、除外された行を `preexec` から判断できないため、既定で記録を止めます。記録を許可する前に[除外条件](docs/configuration.ja.md#ディレクトリごとの履歴)を確認してください。履歴ファイルではエスケープした末尾の空白を復元し、複数行コマンドの継続部分を候補から除きます。
 
-CLI で特定の履歴ファイルを検索するには、`suggest` または `complete` に `--history-file PATH` を渡します。ファイルシステムが UTF-8 以外の名前を許容する場合も、履歴パスを元のバイト列のまま扱います。
+CLI で特定の履歴ファイルを検索するには、`suggest` または `complete` に `--history-file PATH` を渡します。ファイルシステムが UTF-8 以外の名前を許容する場合も、履歴パスを元のバイト列のまま扱います。通常ファイルとそのリンクを検索できます。名前付きパイプやデバイスは読み飛ばします。
 
 既存の ZLE フックと大きな履歴件数は初期化後も保持します。候補と構文色はコマンドの入力欄だけに表示し、`vared`・`select` の入力には表示しません。
 
@@ -205,7 +205,7 @@ CLI で特定の履歴ファイルを検索するには、`suggest` または `c
 
 一覧は名前順のまま、よく使うタスクを薄い候補にします。たとえば `make install` を何度も実行しているディレクトリで `make` と入力すると、名前順で先頭の `build` ではなく `make install` を薄く表示し、下矢印で `install` を選んだ状態になります。入力中の一覧ではこの項目を、下矢印で選んだときと同じシアン色で示します（下矢印で選ぶと行頭に `>` が付きます）。端末が低くて入りきらないときはこの項目が見える位置まで一覧をずらし、隠れた側に `…` を表示します。よく使うかどうかは、そのディレクトリでタスクを実行した記録と、そのディレクトリの履歴での呼び出しから決めます。記録は `${XDG_STATE_HOME:-~/.local/state}/zsh-turbo/task-usage.json` に置き、ディレクトリ・コマンド名・タスク名・利用回数・最終利用時刻だけを保存します。「入力候補 → タスクの利用を記録」で無効にできます。設定ファイルが読めないときは記録しません。[記録する内容と削除方法](docs/configuration.ja.md#タスクの利用記録)
 
-`yarn workspace` と入力するとパッケージ名が並びます。たとえば `packages/ui kit/package.json` の名前が `@demo/components` なら、`yarn workspace @demo/components run bu` で `build:ui` などのスクリプトを補完できます。ワークスペースの探索には定義ファイルを使い、Yarn は起動しません。
+`yarn workspace` と入力するとパッケージ名が並びます。たとえば `packages/ui kit/package.json` の名前が `@demo/components` なら、`yarn workspace @demo/components run bu` で `build:ui` などのスクリプトを補完できます。ワークスペースの探索には定義ファイルを使い、Yarn は起動しません。`yarn workspace @demo/components run build:ui src/` と続けると、`packages/ui kit/src/` の中身がファイル一覧に並びます。
 
 `node --run` と入力すると、現在のディレクトリから親へ順に探し、最も近い空でない `package.json` のスクリプトを表示します。たとえば、ソースのあるサブディレクトリからでも `node --run bu` で `build` を補完できます。候補の取得に Node.js やスクリプトは実行しません。
 

@@ -60,7 +60,9 @@ fn drop_partial_tail(mut bytes: Vec<u8>) -> Vec<u8> {
 
 /// 全履歴を同じ基準で順位付けするため、末尾だけでなく全体を読む。
 fn read_history(path: &Path) -> Option<Vec<u8>> {
-    Some(drop_partial_tail(unmetafy(std::fs::read(path).ok()?)))
+    Some(drop_partial_tail(unmetafy(
+        crate::state::read_regular(path).ok()?,
+    )))
 }
 
 /// zsh は複数行コマンドの内部改行を `\`+LF で保存する。

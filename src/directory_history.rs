@@ -42,7 +42,7 @@ pub fn record(line: &str, cwd: &Path, store: &Path) -> io::Result<bool> {
         .truncate(false)
         .open(path.with_extension("lock"))?;
     lock.lock()?;
-    let mut bytes = match fs::read(&path) {
+    let mut bytes = match state::read_regular(&path) {
         Ok(bytes) if bytes.len() <= MAX_BYTES && (bytes.is_empty() || bytes.ends_with(b"\n")) => {
             bytes
         }

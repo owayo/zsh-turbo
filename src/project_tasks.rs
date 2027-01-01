@@ -121,6 +121,25 @@ pub fn command_of(query: &str) -> &str {
     command
 }
 
+/// シェルが展開した相対パスは、スクリプトを実行するパッケージから解決する。
+pub(crate) fn argument_path(cwd: &Path, query: &str, path: &Path) -> Option<std::path::PathBuf> {
+    let query = query.trim_start_matches(is_blank);
+    let run = yarn::workspace(query).and_then(|tail| {
+        let (name, rest) = tail.split_once(is_blank)?;
+        let args = after_keyword(rest.trim_start_matches(is_blank), "run")?;
+        let (script, _) = args.split_once(is_blank)?;
+        Some((name, script))
+    });
+    let Some((name, script)) = run else {
+        return Some(cwd.join(path));
+    };
+    // 別パッケージの共有スクリプトなど、実行先を特定できない場合は候補を出さない。
+    if !yarn::valid_name(name) || !safe_name(script) {
+        return None;
+    }
+    Some(yarn::script_directory(cwd, name, script)?.join(path))
+}
+
 /// 候補に挿入する空白は保ち、履歴と利用記録を照合するときだけ区切りをそろえる。
 pub fn usage_key(command: &str) -> std::borrow::Cow<'_, str> {
     if command.contains("  ") {
